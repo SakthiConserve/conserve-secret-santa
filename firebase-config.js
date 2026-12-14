@@ -1,0 +1,11 @@
+// Firebase web app settings for Conserve Secret Santa.
+// These values are public by design; the Realtime Database rules protect the data.
+export const firebaseConfig = {
+  apiKey: "AIzaSyALyHZlxbjzVjA2-5Ap3Hrrn0zaWcnQm6s",
+  authDomain: "conserve-secret-santa.firebaseapp.com",
+  databaseURL: "https://conserve-secret-santa-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "conserve-secret-santa",
+  storageBucket: "conserve-secret-santa.firebasestorage.app",
+  messagingSenderId: "1090596026123",
+  appId: "1:1090596026123:web:18131113bc0b25e964d40e"
+};
