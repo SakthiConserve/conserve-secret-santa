@@ -45,7 +45,7 @@
         </div>
         <ul class="hero-points">
           <li><i></i> Nickname only</li>
-          <li><i></i> Live in real time</li>
+          <li><i></i> React &amp; reply</li>
           <li><i></i> Delete your own posts</li>
         </ul>
       </section>
@@ -114,13 +114,13 @@
 
       <section class="panel active" id="wallPanel">
         <div class="panel-intro">
-          <div><h3>Drop a dare</h3><p>Post a challenge for the whole office to see.</p></div>
+          <div><h3>Drop a dare</h3><p>Post a challenge. Everyone can react and reply.</p></div>
           <span class="pill">Nickname posts</span>
         </div>
         <form id="dareForm" class="composer">
           <label class="sr-only" for="dareInput">Your dare</label>
           <textarea id="dareInput" maxlength="350" placeholder="Write a fun, friendly dare…"></textarea>
-          <div class="composer-bottom"><span id="dareCount">0 / 350</span><button class="btn btn-green btn-sm" type="submit">Post dare <span aria-hidden="true">↗</span></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="dareInput" aria-label="Add emoji">😊</button><span id="dareCount">0 / 350</span></div><button class="btn btn-green btn-sm" type="submit">Post dare <span aria-hidden="true">↗</span></button></div>
         </form>
         <div class="feed-head" id="latestDares"><h3>Latest dares</h3><span id="dareTotal">0 posts</span></div>
         <div id="dareFeed" class="feed"><div class="empty-state">The wall is waiting. Drop the first dare.</div></div>
@@ -136,6 +136,7 @@
           <div id="chatFeed" class="chat-feed"><div class="empty-state">No messages yet. Break the ice.</div></div>
           <form id="chatForm" class="chat-composer">
             <label class="sr-only" for="chatInput">Message</label>
+            <button class="emoji-btn" type="button" data-for="chatInput" aria-label="Add emoji">😊</button>
             <input id="chatInput" maxlength="500" placeholder="Type a message…" autocomplete="off">
             <button class="send-btn" type="submit" aria-label="Send message">
               <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg>
@@ -153,7 +154,7 @@
         <form id="updateForm" class="composer">
           <label class="sr-only" for="updateInput">Challenge update</label>
           <textarea id="updateInput" maxlength="300" placeholder="What happened? Share a challenge update…"></textarea>
-          <div class="composer-bottom"><span id="updateCount">0 / 300</span><button class="btn btn-green btn-sm" type="submit">Share update <span aria-hidden="true">↗</span></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="updateInput" aria-label="Add emoji">😊</button><span id="updateCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Share update <span aria-hidden="true">↗</span></button></div>
         </form>
         <div class="feed-head"><h3>Latest updates</h3><span id="updateTotal">0 updates</span></div>
         <div id="updateFeed" class="feed"><div class="empty-state">No updates yet. Your moment could be the first.</div></div>

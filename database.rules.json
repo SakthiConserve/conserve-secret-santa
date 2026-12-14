@@ -2,7 +2,6 @@
   "rules": {
     ".read": false,
     ".write": false,
-
     "users": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
@@ -10,53 +9,119 @@
         "nickname": {
           ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{3,20}$/) && newData.parent().parent().parent().child('nicknames').child(newData.val().toLowerCase()).val() === auth.uid"
         },
-        "$other": { ".validate": false }
+        "$other": {
+          ".validate": false
+        }
       }
     },
-
     "nicknames": {
       "$key": {
         ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
         ".validate": "newData.isString() && $key.matches(/^[a-z0-9_-]{3,20}$/)"
       }
     },
-
     "dares": {
       ".read": "auth != null",
       "$postId": {
         ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['text','uid','alias','createdAt'])",
-        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 350" },
-        "uid": { ".validate": "newData.isString() && newData.val() === auth.uid" },
-        "alias": { ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()" },
-        "createdAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
-        "$other": { ".validate": false }
+        "text": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 350"
+        },
+        "uid": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "alias": {
+          ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
-
     "chat": {
       ".read": "auth != null",
       "$messageId": {
         ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['text','uid','alias','createdAt'])",
-        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500" },
-        "uid": { ".validate": "newData.isString() && newData.val() === auth.uid" },
-        "alias": { ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()" },
-        "createdAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
-        "$other": { ".validate": false }
+        "text": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+        },
+        "uid": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "alias": {
+          ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
-
     "updates": {
       ".read": "auth != null",
       "$updateId": {
         ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['text','uid','alias','createdAt'])",
-        "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300" },
-        "uid": { ".validate": "newData.isString() && newData.val() === auth.uid" },
-        "alias": { ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()" },
-        "createdAt": { ".validate": "newData.isNumber() && newData.val() <= now + 60000" },
-        "$other": { ".validate": false }
+        "text": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+        },
+        "uid": {
+          ".validate": "newData.isString() && newData.val() === auth.uid"
+        },
+        "alias": {
+          ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "replies": {
+      ".read": "auth != null",
+      "$postId": {
+        ".write": "auth != null && !newData.exists() && (root.child('dares').child($postId).child('uid').val() === auth.uid || root.child('updates').child($postId).child('uid').val() === auth.uid)",
+        "$replyId": {
+          ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['text','uid','alias','createdAt']) && (root.child('dares').child($postId).exists() || root.child('updates').child($postId).exists())",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 300"
+          },
+          "uid": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "alias": {
+            ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "reactions": {
+      ".read": "auth != null",
+      "$postId": {
+        ".write": "auth != null && !newData.exists() && (root.child('dares').child($postId).child('uid').val() === auth.uid || root.child('updates').child($postId).child('uid').val() === auth.uid)",
+        "$emoji": {
+          ".validate": "$emoji.matches(/^(santa|laugh|fire|clap|wow|heart)$/)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isBoolean() && newData.val() === true && (root.child('dares').child($postId).exists() || root.child('updates').child($postId).exists())"
+          }
+        }
       }
     }
   }

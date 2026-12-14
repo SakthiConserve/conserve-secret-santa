@@ -6,6 +6,8 @@ A responsive, static-hosted Secret Santa community page with:
 - Challenge Updates feed
 - Unique nickname chosen by each visitor before posting
 - Visitors can delete their own dares, updates and chat messages
+- Reply threads on every dare and update
+- Emoji reactions (🎅 😂 🔥 👏 😱 ❤️) and an emoji picker in every text box
 
 ## Important: Firebase is required
 

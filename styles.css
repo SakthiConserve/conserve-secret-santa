@@ -507,3 +507,82 @@ footer b { color: var(--green); font-weight: 600; }
   .hero { padding-bottom: 150px; }
   .hills { height: 160px; }
 }
+
+/* ---------- Reactions, replies, emoji picker ---------- */
+.composer-tools { display: flex; align-items: center; gap: 10px; }
+.emoji-btn {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+  border-radius: var(--radius-sm); cursor: pointer; font-size: 18px; line-height: 1;
+  background: transparent; border: 1px solid var(--border-strong);
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.emoji-btn:hover { background: var(--surface-2); border-color: var(--blue-line); transform: scale(1.05); }
+.emoji-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.chat-composer .emoji-btn { height: auto; width: 44px; }
+
+.emoji-pop {
+  position: absolute; z-index: 40; display: grid; gap: 2px; padding: 8px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: 14px;
+  box-shadow: 0 18px 40px -12px rgba(0,0,0,.75);
+  animation: appear .15s ease;
+}
+.emoji-pop button {
+  width: 38px; height: 38px; border: 0; border-radius: 9px; cursor: pointer;
+  background: transparent; font-size: 20px; line-height: 1;
+  transition: background .12s, transform .12s;
+}
+.emoji-pop button:hover, .emoji-pop button:focus-visible { background: rgba(111,160,242,.16); transform: scale(1.15); outline: none; }
+
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.react-chip, .add-react, .reply-btn {
+  display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 11px;
+  border-radius: 999px; cursor: pointer; font: 500 13px "Inter", sans-serif;
+  color: #c9d7f2; background: rgba(24,52,99,.45); border: 1px solid var(--blue-line);
+  transition: background .15s, border-color .15s, transform .15s;
+}
+.react-chip span { font-size: 15px; }
+.react-chip b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.react-chip:hover, .reply-btn:hover { background: var(--blue-hover); }
+.react-chip.on { color: #d7ffe9; background: rgba(43,182,115,.18); border-color: rgba(43,182,115,.55); }
+.react-chip:active, .add-react:active { transform: scale(.94); }
+.add-react { padding: 0 9px; gap: 1px; background: transparent; border-style: dashed; color: var(--muted); }
+.add-react span:first-child { font-size: 15px; filter: grayscale(.3); }
+.add-react:hover { border-style: solid; color: var(--text); background: rgba(24,52,99,.35); }
+.reply-btn { background: transparent; border-color: var(--border-strong); color: var(--muted); }
+.reply-btn.open { color: var(--text); border-color: var(--blue-line); background: rgba(24,52,99,.45); }
+
+.thread { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-strong); animation: appear .2s ease; }
+.replies { display: grid; gap: 10px; }
+.reply { display: flex; gap: 10px; align-items: flex-start; }
+.reply-avatar {
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 8px;
+  font-size: 12px; font-weight: 700; color: var(--green-ink);
+  background: linear-gradient(135deg, #4fd793, #6fa0f2);
+}
+.reply-body {
+  flex: 1; min-width: 0; padding: 8px 12px; border-radius: 4px 12px 12px 12px;
+  background: var(--surface-2); border: 1px solid var(--border);
+}
+.reply.mine .reply-body { background: rgba(24,52,99,.6); border-color: var(--blue-line); }
+.reply-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12px; color: var(--dim); }
+.reply-head strong { display: flex; align-items: center; gap: 6px; color: var(--green); font-weight: 600; }
+.reply.mine .reply-head strong { color: var(--blue-text); }
+.reply-body p { margin: 3px 0 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply-body .delete-btn { margin-top: 6px; padding: 2px 9px; font-size: 11px; }
+.reply-empty { font-size: 13px; color: var(--dim); padding: 2px 0 4px; }
+.reply-form { display: flex; gap: 8px; margin-top: 12px; }
+.reply-form input {
+  flex: 1; min-width: 0; padding: 10px 13px; border-radius: var(--radius-sm);
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--text);
+  font: 14px "Inter", sans-serif; outline: 0; transition: border-color .15s;
+}
+.reply-form input:focus { border-color: rgba(43,182,115,.5); }
+.reply-form input::placeholder { color: var(--dim); }
+.send-btn.small { width: 40px; }
+.send-btn:disabled { cursor: not-allowed; filter: grayscale(.5); opacity: .6; }
+
+@media (max-width: 640px) {
+  .card-actions .delete-btn { margin-left: 0; }
+  .emoji-pop { grid-template-columns: repeat(6, 38px) !important; }
+}
