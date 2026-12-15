@@ -661,3 +661,49 @@ body.lb-open { overflow: hidden; }
   .media.small { max-width: 100%; }
   .drop-zone { padding: 24px 12px; }
 }
+
+/* ---------- Hero Santa ---------- */
+.hero-santa {
+  position: absolute; z-index: 1; pointer-events: none; user-select: none;
+  left: max(1%, calc(50% - 720px)); bottom: 0;
+  height: min(680px, calc(100% - 170px)); width: auto;
+  -webkit-mask-image: linear-gradient(to bottom, #000 66%, transparent 97%), linear-gradient(to right, transparent 0, #000 8%, #000 84%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 66%, transparent 97%), linear-gradient(to right, transparent 0, #000 8%, #000 84%, transparent 100%);
+  mask-composite: intersect;
+  filter: drop-shadow(0 18px 40px rgba(0,0,0,.55));
+  animation: santa-in .9s cubic-bezier(.2,.8,.2,1) both;
+}
+.santa-glow {
+  position: absolute; z-index: 0; pointer-events: none;
+  left: max(-4%, calc(50% - 820px)); bottom: 60px; width: 640px; height: 560px;
+  background:
+    radial-gradient(closest-side at 62% 38%, rgba(111,160,242,.22), transparent 70%),
+    radial-gradient(closest-side at 40% 60%, rgba(229,72,77,.16), transparent 75%);
+  filter: blur(10px);
+}
+@keyframes santa-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+
+/* wide screens: Santa on the left, headline beside him */
+@media (min-width: 1100px) {
+  .hero-wrap { min-height: 780px; }
+  .hero {
+    max-width: 700px;
+    margin-left: max(calc(50% - 350px), calc(max(1%, 50% - 720px) + 430px));
+    margin-right: auto;
+  }
+  .ornaments .orn:nth-child(1) { --x: 3% !important; }
+  .ornaments .orn:nth-child(2) { display: none; }
+}
+/* smaller screens: Santa stands under the headline */
+@media (max-width: 1099px) {
+  .hero { padding-bottom: 500px; }
+  .hero-santa { left: 50%; transform: translateX(-56%); height: 460px; animation-name: santa-in-c; }
+  .santa-glow { left: 50%; transform: translateX(-50%); bottom: 40px; width: 520px; height: 460px; }
+  @keyframes santa-in-c { from { opacity: 0; transform: translate(-56%, 24px); } to { opacity: 1; transform: translateX(-56%); } }
+}
+@media (max-width: 640px) {
+  .hero { padding-bottom: 410px; }
+  .hero-santa { height: 380px; }
+  .santa-glow { width: 380px; height: 360px; }
+}
