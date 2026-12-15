@@ -13,4 +13,4 @@ export const firebaseConfig = {
 // Optional: GIF search. Create a free key at https://developers.giphy.com/dashboard/
 // (choose "API", not "SDK"), then paste it between the quotes. Leave it empty to
 // allow only uploaded GIFs.
-export const giphyKey = "EUM7f7VVnLrKaaKCy3r55Q3Tw3PIY2Jz";
+export const giphyKey = "";

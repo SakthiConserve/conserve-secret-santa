@@ -49,6 +49,9 @@
         "dur": {
           ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 65"
         },
+        "vfx": {
+          ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
+        },
         "$other": {
           ".validate": false
         }
@@ -83,6 +86,9 @@
         "dur": {
           ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 65"
         },
+        "vfx": {
+          ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
+        },
         "$other": {
           ".validate": false
         }
@@ -116,6 +122,9 @@
         },
         "dur": {
           ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 65"
+        },
+        "vfx": {
+          ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
         },
         "$other": {
           ".validate": false
@@ -174,6 +183,9 @@
           },
           "dur": {
             ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 65"
+          },
+          "vfx": {
+            ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
           },
           "$other": {
             ".validate": false
@@ -241,6 +253,9 @@
         },
         "post": {
           ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "vfx": {
+          ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
         },
         "$other": {
           ".validate": false

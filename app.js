@@ -160,17 +160,91 @@ async function compressImage(file) {
   throw new Error("Couldn't shrink that photo enough. Try another one.");
 }
 
+/* ---------- voice changer: effects run live while recording, so only the disguised voice is saved ---------- */
+const VOICE_FX = [
+  { id: "cat",   icon: "🐱", name: "Cat" },
+  { id: "mouse", icon: "🐭", name: "Mouse" },
+  { id: "lion",  icon: "🦁", name: "Lion" },
+  { id: "robot", icon: "🤖", name: "Robot" },
+  { id: "orig",  icon: "🎙️", name: "Original" },
+];
+const fxById = (id) => VOICE_FX.find(f => f.id === id);
+let preferredFx = "cat";
+try { const saved = localStorage.getItem("ss-voice-fx"); if (fxById(saved)) preferredFx = saved; } catch {}
+
+/* Delay-line pitch shifter (after Chris Wilson's "Jungle"): factor = 1 + 0.5*m going up, 1 - 0.5*m going down */
+function pitchShifter(ctx, up, m) {
+  const BUF = 0.1, FADE = 0.05, rate = ctx.sampleRate, n = Math.round(BUF * rate);
+  const ramp = ctx.createBuffer(1, n, rate), fade = ctx.createBuffer(1, n, rate);
+  const rp = ramp.getChannelData(0), fp = fade.getChannelData(0), fl = Math.round(FADE * rate);
+  for (let i = 0; i < n; i++) {
+    rp[i] = up ? (n - i) / n : i / n;
+    fp[i] = i < fl ? Math.sqrt(i / fl) : i >= n - fl ? Math.sqrt(1 - (i - (n - fl)) / fl) : 1;
+  }
+  const input = ctx.createGain(), output = ctx.createGain();
+  const t = ctx.currentTime + 0.05, sources = [];
+  for (const offset of [0, BUF - FADE]) {
+    const mod = ctx.createBufferSource(); mod.buffer = ramp; mod.loop = true;
+    const depth = ctx.createGain(); depth.gain.value = 0.5 * BUF * m;
+    const delay = ctx.createDelay(1);
+    const f = ctx.createBufferSource(); f.buffer = fade; f.loop = true;
+    const mix = ctx.createGain(); mix.gain.value = 0;
+    mod.connect(depth); depth.connect(delay.delayTime); f.connect(mix.gain);
+    input.connect(delay); delay.connect(mix); mix.connect(output);
+    mod.start(t + offset); f.start(t + offset); sources.push(mod, f);
+  }
+  return { input, output, sources };
+}
+function voiceChain(ctx, src, fx) {
+  const out = ctx.createDynamicsCompressor();
+  out.threshold.value = -20; out.ratio.value = 4;
+  const gain = ctx.createGain(); gain.gain.value = 1.15; out.connect(gain);
+  const link = (...nodes) => nodes.reduce((a, b) => (a.connect(b.input || b), b.output || b));
+  if (fx === "orig") { src.connect(out); return gain; }
+  if (fx === "cat" || fx === "mouse") {
+    const ps = pitchShifter(ctx, true, fx === "cat" ? 1.1 : 2);      // cat ≈ ×1.55, mouse ×2
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = fx === "cat" ? 180 : 380;
+    const shelf = ctx.createBiquadFilter(); shelf.type = "highshelf"; shelf.frequency.value = 3000; shelf.gain.value = fx === "cat" ? 4 : 6;
+    link(src, ps, hp, shelf, out);
+    return gain;
+  }
+  if (fx === "lion") {
+    const ps = pitchShifter(ctx, false, 0.85);                        // ×0.58, deep
+    const shaper = ctx.createWaveShaper(), k = 14, curve = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = (1 + k) * x / (1 + k * Math.abs(x)); }
+    shaper.curve = curve; shaper.oversample = "2x";
+    const low = ctx.createBiquadFilter(); low.type = "lowshelf"; low.frequency.value = 220; low.gain.value = 7;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+    const trem = ctx.createGain(); trem.gain.value = 0.8;             // growl tremolo
+    const lfo = ctx.createOscillator(), depth = ctx.createGain(); lfo.frequency.value = 24; depth.gain.value = 0.25;
+    lfo.connect(depth); depth.connect(trem.gain); lfo.start();
+    const pre = ctx.createGain(); pre.gain.value = 0.7;
+    link(src, ps, pre, shaper, low, lp, trem, out);
+    return gain;
+  }
+  // robot: ring modulation plus a slight pitch drop
+  const ps = pitchShifter(ctx, false, 0.3);
+  const ring = ctx.createGain(); ring.gain.value = 0;
+  const carrier = ctx.createOscillator(); carrier.type = "sine"; carrier.frequency.value = 55;
+  carrier.connect(ring.gain); carrier.start();
+  const bp = ctx.createBiquadFilter(); bp.type = "peaking"; bp.frequency.value = 1500; bp.Q.value = 1.2; bp.gain.value = 6;
+  const boost = ctx.createGain(); boost.gain.value = 1.8;
+  link(src, ps, ring, bp, boost, out);
+  return gain;
+}
+
 let activeRecorder = null;
 function makeAttachment(previewEl) {
   let current = null, busy = false, rec = null;
   const api = {
     get: () => current,
-    busy: () => busy || !!rec,
-    recording: () => !!rec,
-    clear() { if (rec) stopRec(true); current = null; draw(); },
+    busy: () => busy || !!rec || choosing,
+    recording: () => !!rec || choosing,
+    clear() { if (rec) stopRec(true); choosing = false; current = null; draw(); },
     async add(file) {
       if (!nickname) { toast("Pick a nickname first."); return; }
       if (rec) stopRec(true);
+      choosing = false;
       busy = true; previewEl.hidden = false;
       previewEl.replaceChildren(el("div", "attach-loading", file.type === "image/gif" ? "Preparing GIF…" : "Preparing photo…"));
       try { current = { kind: "image", ...(await compressImage(file)) }; }
@@ -180,37 +254,90 @@ function makeAttachment(previewEl) {
     setGif(g) {
       if (!nickname) { toast("Pick a nickname first."); return; }
       if (rec) stopRec(true);
+      choosing = false;
       current = { kind: "gif", url: g.url, title: g.title || "GIF" }; draw();
     },
-    async record() {
+    record() {
       if (!nickname) { toast("Pick a nickname first."); return; }
       if (rec) { stopRec(false); return; }
-      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { toast("Voice notes aren't supported in this browser."); return; }
-      let stream;
-      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-      catch (e) { toast(e && e.name === "NotAllowedError" ? "Microphone blocked. Allow mic access from the address bar and try again." : "Couldn't start the microphone."); return; }
+      if (choosing) { choosing = false; draw(); return; }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !(window.AudioContext || window.webkitAudioContext)) {
+        toast("Voice notes aren't supported in this browser."); return;
+      }
       if (activeRecorder && activeRecorder !== api) activeRecorder.clear();
-      const types = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
-      const mime = types.find(t => MediaRecorder.isTypeSupported?.(t)) || "";
-      let mr;
-      try { mr = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 }); }
-      catch { mr = new MediaRecorder(stream); }
-      current = null;
-      const r = { mr, stream, chunks: [], bytes: 0, start: Date.now(), end: 0, cancelled: false, timer: null };
-      rec = r; activeRecorder = api;
-      mr.ondataavailable = (e) => { if (e.data && e.data.size) { r.chunks.push(e.data); r.bytes += e.data.size; if (r.bytes > VOICE_MAX_BYTES && rec === r) stopRec(false); } };
-      mr.onstop = () => finish(r);
-      mr.start(1000);
-      r.timer = setInterval(() => { if ((Date.now() - r.start) / 1000 >= VOICE_MAX_SEC) stopRec(false); else drawRec(); }, 250);
-      drawRec();
+      choosing = true; drawChooser();
     },
+  };
+  let choosing = false, fxChoice = preferredFx;
+  function drawChooser() {
+    previewEl.hidden = false;
+    const box = el("div", "fx-chooser");
+    const head = el("div", "fx-head");
+    head.append(el("strong", "", "Choose your voice"), el("span", "", "Applied while you record, so your real voice is never saved."));
+    const chips = el("div", "fx-chips");
+    const warn = el("p", "fx-warn", "Heads up: your real voice may give away who you are.");
+    const paint = () => {
+      chips.querySelectorAll(".fx-chip").forEach(c => { const on = c.dataset.fx === fxChoice; c.classList.toggle("on", on); c.setAttribute("aria-pressed", String(on)); });
+      warn.hidden = fxChoice !== "orig";
+    };
+    for (const f of VOICE_FX) {
+      const c = el("button", "fx-chip"); c.type = "button"; c.dataset.fx = f.id;
+      c.append(el("span", "fx-ico", f.icon), el("span", "", f.name));
+      c.addEventListener("click", () => { fxChoice = f.id; paint(); });
+      chips.append(c);
+    }
+    const go = el("button", "rec-go"); go.type = "button"; go.innerHTML = '<span class="rec-dot" aria-hidden="true"></span> Start recording';
+    go.addEventListener("click", () => startRecording(fxChoice));
+    const cancel = el("button", "rec-cancel", "Cancel"); cancel.type = "button";
+    cancel.addEventListener("click", () => { choosing = false; draw(); });
+    const acts = el("div", "fx-actions"); acts.append(go, cancel);
+    box.append(head, chips, warn, acts);
+    previewEl.replaceChildren(box);
+    paint();
+  }
+  async function startRecording(fx) {
+    choosing = false;
+    preferredFx = fx; try { localStorage.setItem("ss-voice-fx", fx); } catch {}
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    try { await ctx.resume(); } catch {}
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) {
+      ctx.close?.(); draw();
+      toast(e && e.name === "NotAllowedError" ? "Microphone blocked. Allow mic access from the address bar and try again." : "Couldn't start the microphone.");
+      return;
+    }
+    let outStream = stream;
+    try {
+      const src = ctx.createMediaStreamSource(stream);
+      const dest = ctx.createMediaStreamDestination();
+      voiceChain(ctx, src, fx).connect(dest);
+      outStream = dest.stream;
+    } catch (e) {
+      console.error(e);
+      if (fx !== "orig") { stream.getTracks().forEach(t => t.stop()); ctx.close?.(); draw(); toast("Voice effects aren't supported in this browser."); return; }
+    }
+    const types = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4", "audio/webm"];
+    const mime = types.find(t => MediaRecorder.isTypeSupported?.(t)) || "";
+    let mr;
+    try { mr = new MediaRecorder(outStream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 24000 }); }
+    catch { mr = new MediaRecorder(outStream); }
+    current = null;
+    const r = { mr, stream, ctx, fx, chunks: [], bytes: 0, start: Date.now(), end: 0, cancelled: false, timer: null };
+    rec = r; activeRecorder = api;
+    mr.ondataavailable = (e) => { if (e.data && e.data.size) { r.chunks.push(e.data); r.bytes += e.data.size; if (r.bytes > VOICE_MAX_BYTES && rec === r) stopRec(false); } };
+    mr.onstop = () => finish(r);
+    mr.start(1000);
+    r.timer = setInterval(() => { if ((Date.now() - r.start) / 1000 >= VOICE_MAX_SEC) stopRec(false); else drawRec(); }, 250);
+    drawRec();
   };
   function stopRec(cancel) {
     const r = rec; if (!r) return;
     r.cancelled = cancel; r.end = Date.now();
     clearInterval(r.timer);
-    r.stream.getTracks().forEach(t => t.stop());
     if (r.mr.state !== "inactive") r.mr.stop(); else finish(r);
+    setTimeout(() => { r.stream.getTracks().forEach(t => t.stop()); r.ctx?.close?.().catch?.(() => {}); }, 300);
   }
   async function finish(r) {
     if (rec === r) rec = null;
@@ -223,7 +350,7 @@ function makeAttachment(previewEl) {
       const data = await blobToDataURL(blob);
       if (!data.startsWith("data:audio/")) throw new Error("Couldn't save that recording.");
       if (data.length > VOICE_MAX_CHARS) throw new Error("That recording is too long. Keep it under a minute.");
-      current = { kind: "voice", data, dur: Math.min(dur, VOICE_MAX_SEC) };
+      current = { kind: "voice", data, dur: Math.min(dur, VOICE_MAX_SEC), vfx: r.fx };
     } catch (e) { current = null; toast(e.message || "Couldn't save that recording."); }
     draw();
   }
@@ -237,7 +364,8 @@ function makeAttachment(previewEl) {
       stop.addEventListener("click", () => stopRec(false));
       const cancel = el("button", "rec-cancel", "Cancel"); cancel.type = "button";
       cancel.addEventListener("click", () => stopRec(true));
-      bar.append(el("span", "rec-dot"), el("span", "rec-label", "Recording"), el("b", "rec-time", "0:00"), el("span", "rec-max", "/ 1:00"), stop, cancel);
+      const f = fxById(rec.fx) || VOICE_FX[0];
+      bar.append(el("span", "rec-dot"), el("span", "rec-label", `Recording as ${f.icon} ${f.name}`), el("b", "rec-time", "0:00"), el("span", "rec-max", "/ 1:00"), stop, cancel);
       previewEl.replaceChildren(bar);
     }
     bar.querySelector(".rec-time").textContent = fmtDur((Date.now() - rec.start) / 1000, true);
@@ -250,7 +378,7 @@ function makeAttachment(previewEl) {
     if (current.kind === "voice") {
       const data = current.data, key = "local:" + Math.random().toString(36).slice(2);
       const wrap = el("div", "voice-preview");
-      wrap.append(voiceBox(key, async () => data, current.dur), x);
+      wrap.append(voiceBox(key, async () => data, current.dur, current.vfx), x);
       previewEl.replaceChildren(wrap);
       return;
     }
@@ -312,12 +440,14 @@ const loadAudio = (id) => loadNode("audio", id, audioData);
 const players = new Map();
 let currentVoice = null;
 function fmtDur(sec, floor = false) { const s = Math.max(0, floor ? Math.floor(sec) : Math.round(sec)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }
-function voiceBox(key, getData, dur) {
+function voiceBox(key, getData, dur, vfx) {
   const box = el("div", "voice"); box.dataset.v = key; box._dur = Number(dur) || 0;
   const btn = el("button", "voice-play"); btn.type = "button"; btn.setAttribute("aria-label", "Play voice note");
   const track = el("div", "voice-track"); track.append(el("div", "voice-fill"));
   for (let i = 0; i < 28; i++) { const bar = el("i"); bar.style.height = (30 + Math.abs(Math.sin(i * 1.7 + key.length)) * 70) + "%"; track.append(bar); }
-  box.append(btn, track, el("span", "voice-time", fmtDur(box._dur)), el("span", "voice-ico", "🎤"));
+  const f = fxById(vfx);
+  const ico = el("span", "voice-ico", f ? f.icon : "🎤"); if (f) ico.title = `${f.name} voice`;
+  box.append(btn, track, el("span", "voice-time", fmtDur(box._dur)), ico);
   btn.addEventListener("click", () => togglePlay(key, getData));
   track.addEventListener("click", (e) => {
     const a = players.get(key)?.audio; if (!a) return;
@@ -362,7 +492,7 @@ function mediaNodes(item, size) {
   const out = [];
   if (typeof item.img === "string") out.push(mediaBox(item.img, size));
   if (typeof item.gif === "string" && GIF_RE.test(item.gif)) out.push(gifBox(item.gif, size));
-  if (typeof item.voice === "string") out.push(voiceBox("db:" + item.voice, () => loadAudio(item.voice), item.dur));
+  if (typeof item.voice === "string") out.push(voiceBox("db:" + item.voice, () => loadAudio(item.voice), item.dur, item.vfx));
   return out;
 }
 function gifBox(url, size) {
@@ -413,6 +543,7 @@ async function savePost(path, fields, attach, postId) {
     const vId = newKey("audio");
     changes[`audio/${vId}`] = { data: m.data, dur: m.dur, uid, createdAt: now, post: postId || id };
     post.voice = vId; post.dur = m.dur;
+    if (fxById(m.vfx)) { changes[`audio/${vId}`].vfx = m.vfx; post.vfx = m.vfx; }
   } else if (m && m.kind === "gif") {
     post.gif = m.url;
   }
@@ -452,7 +583,7 @@ function reactionRow(postId) {
 async function sendReply(postId, text, attach) {
   if (!db || !uid) { toast("Connect Firebase first. See the README setup guide."); return false; }
   if (!nickname) { toast("Pick a nickname first."); $("nickInput").focus(); return false; }
-  if (attach.busy()) { toast(attach.recording() ? "Stop the recording first." : "Hold on, the photo is still being prepared."); return false; }
+  if (attach.busy()) { toast(attach.recording() ? "Finish or cancel the voice note first." : "Hold on, the photo is still being prepared."); return false; }
   if (!text && !attach.get()) return false;
   try {
     const fields = text ? { text: text.slice(0, 300) } : {};
@@ -730,7 +861,7 @@ new MutationObserver(() => { $("photoDrop").hidden = !$("photoPreview").hidden; 
 async function submit(path, textValue, attach, { textRequired = true, photoRequired = false } = {}) {
   const text = textValue.trim();
   const media = attach && attach.get();
-  if (attach && attach.busy()) { toast(attach.recording() ? "Stop the recording first." : "Hold on, the photo is still being prepared."); return false; }
+  if (attach && attach.busy()) { toast(attach.recording() ? "Finish or cancel the voice note first." : "Hold on, the photo is still being prepared."); return false; }
   if (photoRequired && !(media && (media.kind === "image" || media.kind === "gif"))) { toast("Choose a photo or GIF first."); return false; }
   if (!text && (textRequired || !media)) { if (media) toast("Add a few words to go with it."); return false; }
   if (!db || !uid) { toast("Connect Firebase first. See the README setup guide."); return false; }
