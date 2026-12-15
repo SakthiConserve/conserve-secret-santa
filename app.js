@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, push, set, remove, update, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, push, set, get, remove, update, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const $ = (id) => document.getElementById(id);
@@ -8,13 +8,19 @@ const NICK_RE = /^[A-Za-z0-9_-]{3,20}$/;
 const REACTIONS = [["santa","🎅","Ho ho ho"],["laugh","😂","Funny"],["fire","🔥","Fire"],["clap","👏","Respect"],["wow","😱","No way"],["heart","❤️","Love it"]];
 const EMOJIS = "🎅 🎄 🎁 ❄️ ⛄ 🦌 🔔 ⭐ 🍪 🥛 ✨ 🎉 😂 🤣 😅 😎 😱 🤫 😈 👀 🔥 👏 🙌 ❤️ 💚 💙 🙈 🤝 💪 🏆 😇 🥶".split(" ");
 const SEND_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg>';
+const MAX_IMG = 190000; // characters of base64 JPEG kept per photo (~140 KB)
+const FEEDS = {
+  dares:   { feed: "dareFeed",   total: "dareTotal",   one: "post",   many: "posts",   empty: "The wall is waiting. Drop the first dare." },
+  photos:  { feed: "photoFeed",  total: "photoTotal",  one: "photo",  many: "photos",  empty: "No photos yet. Snap the first festive moment." },
+  updates: { feed: "updateFeed", total: "updateTotal", one: "update", many: "updates", empty: "No updates yet. Your moment could be the first." },
+};
 const configReady = firebaseConfig.apiKey !== "YOUR_API_KEY" &&
   firebaseConfig.projectId !== "YOUR_PROJECT_ID" &&
   firebaseConfig.databaseURL.includes(firebaseConfig.projectId);
 
 let db, uid = null, nickname = null;
-const state = { dares: null, updates: null, chat: null, replies: {}, reactions: {} };
-const cards = { dares: new Map(), updates: new Map() };
+const state = { dares: null, photos: null, updates: null, chat: null, replies: {}, reactions: {} };
+const cards = { dares: new Map(), photos: new Map(), updates: new Map() };
 const openThreads = new Set();
 let armed = null, armTimer = null;
 
@@ -25,7 +31,7 @@ const toast = (message) => {
   $("toast").textContent = message;
   $("toast").classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 2800);
 };
 const safeText = (value, max = 500) => String(value ?? "").slice(0, max);
 const formatTime = (t) => {
@@ -38,6 +44,7 @@ const setConnection = (message, error=false) => {
   $("connectionState").classList.toggle("error", error);
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const newKey = (path) => push(ref(db, path)).key;
 
 /* Delete button: first tap arms it, second tap deletes. */
 function deleteButton(key, onDelete) {
@@ -82,7 +89,7 @@ function closePop() { pop.hidden = true; popAnchor = null; }
 document.addEventListener("click", (e) => {
   if (!pop.hidden && !pop.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePop();
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePop(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closePop(); closeLightbox(); } });
 addEventListener("resize", closePop);
 
 const emojiItems = EMOJIS.map(e => [e, e]);
@@ -96,12 +103,142 @@ function insertEmoji(input, emo) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 function emojiButton(input) {
-  const b = el("button", "emoji-btn", "😊"); b.type = "button"; b.setAttribute("aria-label", "Add emoji");
+  const b = el("button", "emoji-btn", "😊"); b.type = "button"; b.setAttribute("aria-label", "Add emoji"); b.title = "Add emoji";
   b.addEventListener("click", () => openPop(b, emojiItems, emo => insertEmoji(input, emo)));
   return b;
 }
 document.querySelectorAll(".emoji-btn[data-for]").forEach(b =>
   b.addEventListener("click", () => openPop(b, emojiItems, emo => insertEmoji($(b.dataset.for), emo))));
+
+/* ---------- photos: pick, shrink, attach ---------- */
+const fileInput = $("photoFile");
+let fileTarget = null;
+function pickPhoto(onFile) { fileTarget = onFile; fileInput.value = ""; fileInput.click(); }
+fileInput.addEventListener("change", () => { const f = fileInput.files && fileInput.files[0]; if (f && fileTarget) fileTarget(f); });
+
+async function readImage(file) {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch {
+    return await new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => { resolve(img); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+      img.onerror = () => reject(new Error("Couldn't read that image. Try a JPG or PNG."));
+      img.src = url;
+    });
+  }
+}
+async function compressImage(file) {
+  if (!file || !/^image\//.test(file.type)) throw new Error("Please choose an image file (JPG, PNG or WebP).");
+  if (file.size > 30e6) throw new Error("That photo is too large. Pick one under 30 MB.");
+  const src = await readImage(file);
+  const W = src.width, H = src.height;
+  for (const [max, q] of [[1280, .8], [1080, .74], [960, .68], [800, .62], [640, .58], [520, .55]]) {
+    const s = Math.min(1, max / Math.max(W, H)), w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); ctx.drawImage(src, 0, 0, w, h);
+    const data = c.toDataURL("image/jpeg", q);
+    if (data.startsWith("data:image/jpeg;base64,") && data.length <= MAX_IMG) { src.close?.(); return { data, w, h }; }
+  }
+  throw new Error("Couldn't shrink that photo enough. Try another one.");
+}
+
+function makeAttachment(previewEl) {
+  let current = null, busy = false;
+  const api = {
+    get: () => current,
+    busy: () => busy,
+    clear() { current = null; draw(); },
+    async add(file) {
+      if (!nickname) { toast("Pick a nickname first."); return; }
+      busy = true; previewEl.hidden = false;
+      previewEl.replaceChildren(el("div", "attach-loading", "Preparing photo…"));
+      try { current = await compressImage(file); }
+      catch (e) { current = null; toast(e.message || "Couldn't use that photo."); }
+      busy = false; draw();
+    },
+  };
+  function draw() {
+    if (!current) { previewEl.hidden = true; previewEl.replaceChildren(); return; }
+    previewEl.hidden = false;
+    const img = el("img"); img.src = current.data; img.alt = "Photo ready to post";
+    const x = el("button", "attach-remove", "×"); x.type = "button"; x.setAttribute("aria-label", "Remove photo"); x.title = "Remove photo";
+    x.addEventListener("click", () => api.clear());
+    previewEl.replaceChildren(img, x);
+  }
+  return api;
+}
+function photoButton(attach) {
+  const b = el("button", "emoji-btn photo-btn"); b.type = "button"; b.setAttribute("aria-label", "Add photo"); b.title = "Add photo";
+  b.textContent = "📷";
+  b.addEventListener("click", () => pickPhoto(f => attach.add(f)));
+  return b;
+}
+/* drop or paste an image into a box */
+function acceptImages(zone, attach) {
+  zone.addEventListener("dragover", e => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); zone.classList.add("dragging"); } });
+  zone.addEventListener("dragleave", e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("dragging"); });
+  zone.addEventListener("drop", e => {
+    zone.classList.remove("dragging");
+    const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith("image/"));
+    if (f) { e.preventDefault(); attach.add(f); }
+  });
+  zone.addEventListener("paste", e => {
+    const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/"));
+    if (f) { e.preventDefault(); attach.add(f); }
+  });
+}
+
+/* image loading, only when scrolled near */
+const imgData = new Map(), imgLoading = new Map();
+function loadImage(id) {
+  if (imgData.has(id)) return Promise.resolve(imgData.get(id));
+  if (!imgLoading.has(id)) {
+    imgLoading.set(id, get(ref(db, `images/${id}`))
+      .then(s => { const d = s.val()?.data || null; if (d) imgData.set(id, d); return d; })
+      .catch(err => { console.error(err); return null; })
+      .finally(() => imgLoading.delete(id)));
+  }
+  return imgLoading.get(id);
+}
+const imgObserver = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) { imgObserver.unobserve(e.target); fillMedia(e.target); }
+}, { rootMargin: "500px 0px" });
+function showImage(box, data) {
+  const im = el("img"); im.alt = "Shared photo"; im.decoding = "async"; im.src = data;
+  box.classList.remove("loading", "missing"); box.replaceChildren(im);
+}
+async function fillMedia(box) {
+  const data = await loadImage(box.dataset.img);
+  if (data) showImage(box, data);
+  else { box.classList.remove("loading"); box.classList.add("missing"); box.textContent = "Photo unavailable"; }
+}
+function mediaBox(id, cls = "") {
+  const box = el("button", "media " + cls); box.type = "button"; box.dataset.img = id;
+  box.setAttribute("aria-label", "Open photo full size");
+  if (imgData.has(id)) showImage(box, imgData.get(id));
+  else { box.classList.add("loading"); imgObserver.observe(box); }
+  box.addEventListener("click", () => { const im = box.querySelector("img"); if (im) openLightbox(im.src); });
+  return box;
+}
+function openLightbox(src) { $("lightboxImg").src = src; $("lightbox").hidden = false; document.body.classList.add("lb-open"); }
+function closeLightbox() { if ($("lightbox").hidden) return; $("lightbox").hidden = true; $("lightboxImg").removeAttribute("src"); document.body.classList.remove("lb-open"); }
+$("lightbox").addEventListener("click", closeLightbox);
+
+/* write a post (or reply) together with its photo in one step */
+async function savePost(path, fields, attach, postId) {
+  const id = newKey(path);
+  const now = Date.now();
+  const post = { ...fields, uid, alias: nickname, createdAt: now };
+  const changes = {};
+  const img = attach && attach.get();
+  if (img) {
+    const imgId = newKey("images");
+    changes[`images/${imgId}`] = { data: img.data, w: img.w, h: img.h, uid, createdAt: now, post: postId || id };
+    post.img = imgId;
+  }
+  changes[`${path}/${id}`] = post;
+  await update(ref(db), changes);
+}
 
 /* ---------- reactions ---------- */
 async function toggleReaction(postId, key) {
@@ -132,11 +269,15 @@ function reactionRow(postId) {
 }
 
 /* ---------- replies ---------- */
-async function sendReply(postId, text) {
+async function sendReply(postId, text, attach) {
   if (!db || !uid) { toast("Connect Firebase first. See the README setup guide."); return false; }
   if (!nickname) { toast("Pick a nickname first."); $("nickInput").focus(); return false; }
+  if (attach.busy()) { toast("Hold on, the photo is still being prepared."); return false; }
+  if (!text && !attach.get()) return false;
   try {
-    await push(ref(db, `replies/${postId}`), { text: text.slice(0, 300), uid, alias: nickname, createdAt: Date.now() });
+    const fields = text ? { text: text.slice(0, 300) } : {};
+    await savePost(`replies/${postId}`, fields, attach, postId);
+    attach.clear();
     return true;
   } catch (error) { console.error(error); toast("Could not send reply. Check database rules."); return false; }
 }
@@ -149,8 +290,14 @@ function replyRow(postId, rid, r) {
   const who = el("strong", "", name);
   if (mine) who.append(el("em", "you-tag", "You"));
   head.append(who, el("span", "", formatTime(r.createdAt)));
-  box.append(head, el("p", "", safeText(r.text, 300)));
-  if (mine) box.append(deleteButton(`reply:${postId}:${rid}`, () => remove(ref(db, `replies/${postId}/${rid}`))));
+  box.append(head);
+  if (r.text) box.append(el("p", "", safeText(r.text, 300)));
+  if (typeof r.img === "string") box.append(mediaBox(r.img, "small"));
+  if (mine) box.append(deleteButton(`reply:${postId}:${rid}`, () => {
+    const ch = { [`replies/${postId}/${rid}`]: null };
+    if (typeof r.img === "string") ch[`images/${r.img}`] = null;
+    return update(ref(db), ch);
+  }));
   row.append(el("span", "reply-avatar", name.charAt(0).toUpperCase()), box);
   return row;
 }
@@ -161,33 +308,42 @@ function buildCard(id) {
   const meta = el("div", "card-meta"), who = el("strong"), time = el("span");
   meta.append(who, time);
   const body = el("p");
+  const mediaSlot = el("div", "media-slot");
   const actions = el("div", "card-actions");
   const thread = el("div", "thread"); thread.hidden = true;
   const list = el("div", "replies");
+  const preview = el("div", "attach-preview small"); preview.hidden = true;
+  const attach = makeAttachment(preview);
   const form = el("form", "reply-form");
   const input = el("input"); input.maxLength = 300; input.autocomplete = "off"; input.setAttribute("aria-label", "Write a reply");
   const send = el("button", "send-btn small"); send.type = "submit"; send.setAttribute("aria-label", "Send reply"); send.innerHTML = SEND_SVG;
-  form.append(emojiButton(input), input, send);
+  form.append(emojiButton(input), photoButton(attach), input, send);
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const text = input.value.trim(); if (!text) return;
+    const text = input.value.trim();
+    if (!text && !attach.get()) return;
     send.disabled = true;
-    if (await sendReply(id, text)) input.value = "";
+    if (await sendReply(id, text, attach)) input.value = "";
     send.disabled = !nickname; input.focus();
   });
-  thread.append(list, form);
-  card.append(meta, body, actions, thread);
-  card._parts = { who, time, body, actions, thread, list, input };
+  acceptImages(thread, attach);
+  thread.append(list, preview, form);
+  card.append(meta, body, mediaSlot, actions, thread);
+  card._parts = { who, time, body, mediaSlot, actions, thread, list, input, img: null };
   lockWithin(form, !nickname);
   return card;
 }
 function updateCard(kind, card, id, item) {
   const p = card._parts, mine = !!(uid && item.uid === uid);
   card.classList.toggle("mine", mine);
+  card.classList.toggle("has-photo", typeof item.img === "string");
   p.who.textContent = safeText(item.alias || "Anonymous", 40);
   if (mine) p.who.append(el("em", "you-tag", "You"));
   p.time.textContent = formatTime(item.createdAt);
   p.body.textContent = safeText(item.text);
+  p.body.hidden = !item.text;
+  const img = typeof item.img === "string" ? item.img : null;
+  if (p.img !== img) { p.img = img; p.mediaSlot.replaceChildren(...(img ? [mediaBox(img, kind === "photos" ? "large" : "")] : [])); }
 
   const replies = Object.entries(state.replies?.[id] || {}).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
   const open = openThreads.has(id);
@@ -199,8 +355,12 @@ function updateCard(kind, card, id, item) {
     if (openThreads.has(id) && nickname) p.input.focus();
   });
   const acts = [reactionRow(id), rb];
-  if (mine) acts.push(deleteButton(`${kind}:${id}`, () =>
-    update(ref(db), { [`${kind}/${id}`]: null, [`replies/${id}`]: null, [`reactions/${id}`]: null })));
+  if (mine) acts.push(deleteButton(`${kind}:${id}`, () => {
+    const ch = { [`${kind}/${id}`]: null, [`replies/${id}`]: null, [`reactions/${id}`]: null };
+    if (img) ch[`images/${img}`] = null;
+    for (const [, r] of replies) if (typeof r.img === "string") ch[`images/${r.img}`] = null;
+    return update(ref(db), ch);
+  }));
   p.actions.replaceChildren(...acts);
 
   p.thread.hidden = !open;
@@ -212,13 +372,13 @@ function updateCard(kind, card, id, item) {
   p.input.placeholder = nickname ? `Reply as ${nickname}…` : "Pick a nickname to reply…";
 }
 function renderFeed(kind) {
-  const isDare = kind === "dares";
-  const feed = $(isDare ? "dareFeed" : "updateFeed"), map = cards[kind];
+  const cfg = FEEDS[kind], feed = $(cfg.feed), map = cards[kind];
   const entries = Object.entries(state[kind] || {}).sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
-  $(isDare ? "dareTotal" : "updateTotal").textContent = isDare ? plural(entries.length, "post", "posts") : plural(entries.length, "update", "updates");
+  $(cfg.total).textContent = plural(entries.length, cfg.one, cfg.many);
   if (!entries.length) {
+    for (const [id] of map) openThreads.delete(id);
     map.clear();
-    feed.innerHTML = `<div class="empty-state">${isDare ? "The wall is waiting. Drop the first dare." : "No updates yet. Your moment could be the first."}</div>`;
+    feed.innerHTML = `<div class="empty-state">${cfg.empty}</div>`;
     return;
   }
   feed.querySelectorAll(".empty-state").forEach(n => n.remove());
@@ -252,10 +412,10 @@ function renderChat() {
   if (nearBottom || entries.length < 8) feed.scrollTop = feed.scrollHeight;
 }
 
-function renderAll() { renderFeed("dares"); renderFeed("updates"); renderChat(); }
+function renderAll() { renderFeed("dares"); renderFeed("photos"); renderFeed("updates"); renderChat(); }
 
 /* ---------- nickname & locking ---------- */
-const MAIN_INPUTS = ["dareInput", "updateInput", "chatInput"];
+const MAIN_INPUTS = ["dareInput", "updateInput", "chatInput", "photoCaption"];
 function lockEl(e, locked) {
   e.disabled = locked;
   if (MAIN_INPUTS.includes(e.id)) {
@@ -266,7 +426,7 @@ function lockEl(e, locked) {
 function lockWithin(root, locked) { root.querySelectorAll("input, textarea, button").forEach(e => lockEl(e, locked)); }
 function setLocked(locked) {
   document.body.classList.toggle("no-nick", locked);
-  ["dareForm", "updateForm", "chatForm"].forEach(id => lockWithin($(id), locked));
+  ["dareForm", "photoForm", "updateForm", "chatForm"].forEach(id => lockWithin($(id), locked));
   document.querySelectorAll(".reply-form").forEach(f => lockWithin(f, locked));
 }
 
@@ -288,9 +448,9 @@ $("nickForm").addEventListener("submit", async (e) => {
   if (!NICK_RE.test(name)) { setNickHint("Use 3–20 letters, numbers, _ or - (no spaces).", true); return; }
   if (!db || !uid) { toast("Connect Firebase first. See the README setup guide."); return; }
   if (name === nickname) { showNickDisplay(); return; }
-  const newKey = name.toLowerCase(), oldKey = nickname ? nickname.toLowerCase() : null;
+  const newK = name.toLowerCase(), oldK = nickname ? nickname.toLowerCase() : null;
   const changes = { [`users/${uid}/nickname`]: name };
-  if (newKey !== oldKey) { changes[`nicknames/${newKey}`] = uid; if (oldKey) changes[`nicknames/${oldKey}`] = null; }
+  if (newK !== oldK) { changes[`nicknames/${newK}`] = uid; if (oldK) changes[`nicknames/${oldK}`] = null; }
   $("nickSave").disabled = true; setNickHint("Saving…");
   try { await update(ref(db), changes); toast(`You're posting as ${name}.`); }
   catch (error) {
@@ -304,13 +464,32 @@ $("nickCancel").addEventListener("click", () => { if (nickname) showNickDisplay(
 $("nickInput").addEventListener("input", () => setNickHint("3–20 characters: letters, numbers, _ or -"));
 
 /* ---------- posting ---------- */
-async function submit(path, textValue) {
+const dareAttach = makeAttachment($("darePreview"));
+const updateAttach = makeAttachment($("updatePreview"));
+const photoAttach = makeAttachment($("photoPreview"));
+document.querySelectorAll(".photo-btn[data-attach]").forEach(b => {
+  const a = { dare: dareAttach, update: updateAttach, photo: photoAttach }[b.dataset.attach];
+  b.addEventListener("click", () => pickPhoto(f => a.add(f)));
+});
+acceptImages($("dareForm"), dareAttach);
+acceptImages($("updateForm"), updateAttach);
+acceptImages($("photoForm"), photoAttach);
+// the big "Add a photo" area hides once a photo is attached
+new MutationObserver(() => { $("photoDrop").hidden = !$("photoPreview").hidden; })
+  .observe($("photoPreview"), { attributes: true, attributeFilter: ["hidden"] });
+
+async function submit(path, textValue, attach, { textRequired = true, photoRequired = false } = {}) {
   const text = textValue.trim();
-  if (!text) return false;
+  const img = attach && attach.get();
+  if (attach && attach.busy()) { toast("Hold on, the photo is still being prepared."); return false; }
+  if (photoRequired && !img) { toast("Choose a photo first."); return false; }
+  if (!text && (textRequired || !img)) { if (img) toast("Add a few words to go with your photo."); return false; }
   if (!db || !uid) { toast("Connect Firebase first. See the README setup guide."); return false; }
   if (!nickname) { toast("Pick a nickname first."); $("nickInput").focus(); return false; }
   try {
-    await push(ref(db, path), { text, uid, alias: nickname, createdAt: Date.now() });
+    if (attach) await savePost(path, text ? { text } : {}, attach);
+    else await push(ref(db, path), { text, uid, alias: nickname, createdAt: Date.now() });
+    attach?.clear();
     toast(path === "chat" ? "Sent." : "Posted. Others can react and reply. ✨");
     return true;
   } catch (error) { console.error(error); toast("Could not send. Check Firebase setup and database rules."); return false; }
@@ -323,17 +502,22 @@ document.querySelectorAll(".tab").forEach(tab => tab.addEventListener("click", (
 }));
 $("dareInput").addEventListener("input", e => $("dareCount").textContent = `${e.target.value.length} / 350`);
 $("updateInput").addEventListener("input", e => $("updateCount").textContent = `${e.target.value.length} / 300`);
+$("photoCaption").addEventListener("input", e => $("photoCount").textContent = `${e.target.value.length} / 300`);
 $("dareForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if (await submit("dares", $("dareInput").value)) { $("dareInput").value = ""; $("dareCount").textContent = "0 / 350"; }
+  if (await submit("dares", $("dareInput").value, dareAttach)) { $("dareInput").value = ""; $("dareCount").textContent = "0 / 350"; }
 });
-$("chatForm").addEventListener("submit", async e => {
+$("photoForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if (await submit("chat", $("chatInput").value)) $("chatInput").value = "";
+  if (await submit("photos", $("photoCaption").value, photoAttach, { textRequired: false, photoRequired: true })) { $("photoCaption").value = ""; $("photoCount").textContent = "0 / 300"; }
 });
 $("updateForm").addEventListener("submit", async e => {
   e.preventDefault();
-  if (await submit("updates", $("updateInput").value)) { $("updateInput").value = ""; $("updateCount").textContent = "0 / 300"; }
+  if (await submit("updates", $("updateInput").value, updateAttach, { textRequired: false })) { $("updateInput").value = ""; $("updateCount").textContent = "0 / 300"; }
+});
+$("chatForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (await submit("chat", $("chatInput").value, null)) $("chatInput").value = "";
 });
 
 /* ---------- start ---------- */
@@ -361,6 +545,7 @@ if (!configReady) {
       });
       const watch = (path, q) => onValue(q, snap => { state[path] = snap.val() || (path === "replies" || path === "reactions" ? {} : null); renderAll(); });
       watch("dares", query(ref(db, "dares"), limitToLast(60)));
+      watch("photos", query(ref(db, "photos"), limitToLast(60)));
       watch("updates", query(ref(db, "updates"), limitToLast(60)));
       watch("chat", query(ref(db, "chat"), limitToLast(100)));
       watch("replies", ref(db, "replies"));

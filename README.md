@@ -8,6 +8,7 @@ A responsive, static-hosted Secret Santa community page with:
 - Visitors can delete their own dares, updates and chat messages
 - Reply threads on every dare and update
 - Emoji reactions (🎅 😂 🔥 👏 😱 ❤️) and an emoji picker in every text box
+- Photo wall, plus photos on dares, updates and replies (photos are shrunk in the browser to about 140 KB and stored in the Realtime Database, so no paid Storage plan is needed)
 
 ## Important: Firebase is required
 
@@ -56,7 +57,7 @@ The included rules require Firebase anonymous authentication and:
 - Do not post personal information, confidential office details, bullying, sexual content, dangerous dares or anything that could embarrass someone.
 - This version has no admin dashboard, report button, automatic profanity filter or rate limiting. Visitors can delete their own posts, but the project owner should still monitor the Firebase database and remove inappropriate records from the Firebase console.
 - The reaction button is a visual placeholder in this starter version.
-- Firebase's free-tier quotas and limits can change. Check Firebase pricing and usage before a large event.
+- Photos use Realtime Database space: the free Spark plan gives 1 GB stored and 10 GB downloaded per month, which is plenty for an office event, but check Usage in the Firebase console if hundreds of photos are posted. Firebase's free-tier quotas and limits can change. Check Firebase pricing and usage before a large event.
 
 ## Troubleshooting
 
