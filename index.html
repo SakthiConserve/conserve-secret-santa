@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="santa.webp?v=6">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="preload" as="image" href="santa.webp?v=7">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -37,7 +37,7 @@
         <span class="orn" style="--x:93%;--len:60px;--c:#6fa0f2;--dur:3.2s"></span>
       </div>
       <div class="santa-glow" aria-hidden="true"></div>
-      <img class="hero-santa" src="santa.webp?v=6" alt="" aria-hidden="true" width="720" height="1019" decoding="async">
+      <img class="hero-santa" src="santa.webp?v=7" alt="" aria-hidden="true" width="720" height="1019" decoding="async">
     <section class="hero">
         <div class="badge"><span aria-hidden="true">❄</span> The Anonymous Zone</div>
         <h1>A little mystery.<br><em>A lot of mischief.</em></h1>
@@ -48,7 +48,7 @@
         </div>
         <ul class="hero-points">
           <li><i></i> Nickname only</li>
-          <li><i></i> Photos, reactions &amp; replies</li>
+          <li><i></i> Photos, GIFs &amp; voice notes</li>
           <li><i></i> Delete your own posts</li>
         </ul>
       </section>
@@ -118,14 +118,14 @@
 
       <section class="panel active" id="wallPanel">
         <div class="panel-intro">
-          <div><h3>Drop a dare</h3><p>Post a challenge, add a photo if you like. Everyone can react and reply.</p></div>
+          <div><h3>Drop a dare</h3><p>Post a challenge with text, a photo, a GIF or a voice note. Everyone can react and reply.</p></div>
           <span class="pill">Nickname posts</span>
         </div>
         <form id="dareForm" class="composer">
           <label class="sr-only" for="dareInput">Your dare</label>
           <textarea id="dareInput" maxlength="350" placeholder="Write a fun, friendly dare…"></textarea>
           <div class="attach-preview" id="darePreview" hidden></div>
-          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="dareInput" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn photo-btn" type="button" data-attach="dare" aria-label="Add photo" title="Add photo">📷</button><span id="dareCount">0 / 350</span></div><button class="btn btn-green btn-sm" type="submit">Post dare <span aria-hidden="true">↗</span></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="dareInput" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn photo-btn" type="button" data-attach="dare" aria-label="Add photo" title="Add photo">📷</button><button class="emoji-btn gif-btn" type="button" data-attach="dare" data-kind="gif" aria-label="Add a GIF" title="Add a GIF">GIF</button><button class="emoji-btn mic-btn" type="button" data-attach="dare" data-kind="voice" aria-label="Record a voice note" title="Record a voice note">🎤</button><span id="dareCount">0 / 350</span></div><button class="btn btn-green btn-sm" type="submit">Post dare <span aria-hidden="true">↗</span></button></div>
         </form>
         <div class="feed-head" id="latestDares"><h3>Latest dares</h3><span id="dareTotal">0 posts</span></div>
         <div id="dareFeed" class="feed"><div class="empty-state">The wall is waiting. Drop the first dare.</div></div>
@@ -140,12 +140,12 @@
           <button type="button" class="drop-zone photo-btn" id="photoDrop" data-attach="photo">
             <span class="dz-icon" aria-hidden="true">📷</span>
             <strong>Add a photo</strong>
-            <span>Tap to choose, or drop / paste an image here</span>
+            <span>Tap to choose a photo or GIF, or drop / paste one here</span>
           </button>
           <div class="attach-preview big" id="photoPreview" hidden></div>
           <label class="sr-only" for="photoCaption">Caption</label>
           <textarea id="photoCaption" maxlength="300" placeholder="Add a caption… (optional)"></textarea>
-          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="photoCaption" aria-label="Add emoji" title="Add emoji">😊</button><span id="photoCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Post photo <span aria-hidden="true">↗</span></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="photoCaption" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn gif-btn" type="button" data-attach="photo" data-kind="gif" aria-label="Post a GIF" title="Post a GIF">GIF</button><span id="photoCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Post photo <span aria-hidden="true">↗</span></button></div>
         </form>
         <div class="feed-head"><h3>Latest photos</h3><span id="photoTotal">0 photos</span></div>
         <div id="photoFeed" class="feed photo-feed"><div class="empty-state">No photos yet. Snap the first festive moment.</div></div>
@@ -180,7 +180,7 @@
           <label class="sr-only" for="updateInput">Challenge update</label>
           <textarea id="updateInput" maxlength="300" placeholder="What happened? Share a challenge update…"></textarea>
           <div class="attach-preview" id="updatePreview" hidden></div>
-          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="updateInput" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn photo-btn" type="button" data-attach="update" aria-label="Add photo" title="Add photo">📷</button><span id="updateCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Share update <span aria-hidden="true">↗</span></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="updateInput" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn photo-btn" type="button" data-attach="update" aria-label="Add photo" title="Add photo">📷</button><button class="emoji-btn gif-btn" type="button" data-attach="update" data-kind="gif" aria-label="Add a GIF" title="Add a GIF">GIF</button><button class="emoji-btn mic-btn" type="button" data-attach="update" data-kind="voice" aria-label="Record a voice note" title="Record a voice note">🎤</button><span id="updateCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Share update <span aria-hidden="true">↗</span></button></div>
         </form>
         <div class="feed-head"><h3>Latest updates</h3><span id="updateTotal">0 updates</span></div>
         <div id="updateFeed" class="feed"><div class="empty-state">No updates yet. Your moment could be the first.</div></div>
@@ -199,11 +199,24 @@
   <footer><span>Conserve Secret Santa <b>2026</b></span><span>Made for a little festive mischief</span></footer>
   <div id="toast" class="toast" role="status"></div>
   <input type="file" id="photoFile" accept="image/*" hidden>
+  <div class="gif-modal" id="gifModal" hidden role="dialog" aria-label="Choose a GIF">
+    <div class="gif-sheet">
+      <div class="gif-head">
+        <input id="gifSearch" type="search" placeholder="Search GIFs… christmas, dance, lol" autocomplete="off" aria-label="Search GIFs">
+        <button class="gif-close" id="gifClose" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="gif-grid" id="gifGrid"></div>
+      <div class="gif-foot">
+        <button type="button" class="btn btn-blue btn-sm" id="gifUpload">Upload your own GIF</button>
+        <span class="giphy-credit">Powered by GIPHY</span>
+      </div>
+    </div>
+  </div>
   <div class="lightbox" id="lightbox" hidden role="dialog" aria-label="Photo">
     <img id="lightboxImg" alt="Full-size photo">
     <button class="lb-close" type="button" aria-label="Close photo">×</button>
   </div>
 
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

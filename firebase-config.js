@@ -9,3 +9,8 @@ export const firebaseConfig = {
   messagingSenderId: "1090596026123",
   appId: "1:1090596026123:web:18131113bc0b25e964d40e"
 };
+
+// Optional: GIF search. Create a free key at https://developers.giphy.com/dashboard/
+// (choose "API", not "SDK"), then paste it between the quotes. Leave it empty to
+// allow only uploaded GIFs.
+export const giphyKey = "";

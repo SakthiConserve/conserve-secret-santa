@@ -8,6 +8,8 @@ A responsive, static-hosted Secret Santa community page with:
 - Visitors can delete their own dares, updates and chat messages
 - Reply threads on every dare and update
 - Emoji reactions (🎅 😂 🔥 👏 😱 ❤️) and an emoji picker in every text box
+- Voice notes (up to 60 seconds) on dares, updates and replies
+- GIFs on dares, updates, the photo wall and replies: search GIPHY (needs a free key) or upload your own GIF up to 1 MB
 - Photo wall, plus photos on dares, updates and replies (photos are shrunk in the browser to about 140 KB and stored in the Realtime Database, so no paid Storage plan is needed)
 
 ## Important: Firebase is required
@@ -30,6 +32,15 @@ The included rules require Firebase anonymous authentication and:
 - allow each visitor to delete **only their own** posts and messages; editing is not allowed
 
 **If you already published the old rules, paste the new `database.rules.json` again and click Publish.** Without it, nicknames and deleting will fail with "Permission denied".
+
+## Optional: turn on GIF search
+
+1. Go to https://developers.giphy.com/dashboard/ and sign up (free).
+2. Click **Create an API Key**, choose **API** (not SDK), name it "Conserve Secret Santa" and accept the terms.
+3. Copy the key and paste it into `firebase-config.js` between the quotes of `giphyKey`.
+4. Upload `firebase-config.js` to GitHub again.
+
+Free GIPHY keys allow about 100 searches per hour for the whole site, so the picker caches results. Without a key, people can still upload their own GIFs.
 
 ## 2. Publish with GitHub Pages
 
