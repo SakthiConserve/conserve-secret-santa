@@ -1,9 +1,10 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getDatabase, ref, push, set, get, remove, update, onValue, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+import { getDatabase, ref, push, set, get, remove, update, onValue, query, limitToLast, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 import * as siteConfig from "./firebase-config.js";
 const firebaseConfig = siteConfig.firebaseConfig;
 const GIPHY_KEY = String(siteConfig.giphyKey || "").trim();
+const TEAM_SIZE = Math.max(1, Number(siteConfig.teamSize) || 65); // shown as "X of 65 joined"; never a limit
 
 const $ = (id) => document.getElementById(id);
 const NICK_RE = /^[A-Za-z0-9_-]{3,20}$/;
@@ -768,7 +769,7 @@ $("nickForm").addEventListener("submit", async (e) => {
   if (!db || !uid) { toast("Connect Firebase first. See the README setup guide."); return; }
   if (name === nickname) { showNickDisplay(); return; }
   const newK = name.toLowerCase(), oldK = nickname ? nickname.toLowerCase() : null;
-  const changes = { [`users/${uid}/nickname`]: name };
+  const changes = { [`users/${uid}/nickname`]: name, [`presence/${uid}/nick`]: name };
   if (newK !== oldK) { changes[`nicknames/${newK}`] = uid; if (oldK) changes[`nicknames/${oldK}`] = null; }
   $("nickSave").disabled = true; setNickHint("Saving…");
   try { await update(ref(db), changes); toast(`You're posting as ${name}.`); }
@@ -781,6 +782,88 @@ $("nickForm").addEventListener("submit", async (e) => {
 $("nickChange").addEventListener("click", () => showNickForm(true));
 $("nickCancel").addEventListener("click", () => { if (nickname) showNickDisplay(); });
 $("nickInput").addEventListener("input", () => setNickHint("3–20 characters: letters, numbers, _ or -"));
+
+/* ---------- Team pulse: who joined, who is online (nicknames only) ---------- */
+let presenceData = {}, nickCount = 0, connKey = null, connected = false, peopleOpen = false;
+const fmtAgo = (t) => {
+  if (!t) return "a while ago";
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} hr${h === 1 ? "" : "s"} ago`;
+  const d = Math.round(h / 24);
+  return `${d} day${d === 1 ? "" : "s"} ago`;
+};
+const statusOf = (p) => {
+  const live = p && p.conns && typeof p.conns === "object" && Object.keys(p.conns).length > 0;
+  return !live ? "offline" : p.away ? "away" : "online";
+};
+async function goOnline() {
+  if (!db || !uid || !nickname || !connected) return;
+  const base = `presence/${uid}`;
+  if (!connKey) connKey = push(ref(db, `${base}/conns`)).key;
+  try {
+    await onDisconnect(ref(db, `${base}/conns/${connKey}`)).remove();
+    await onDisconnect(ref(db, `${base}/lastSeen`)).set(serverTimestamp());
+    await update(ref(db), {
+      [`${base}/nick`]: nickname,
+      [`${base}/conns/${connKey}`]: true,
+      [`${base}/lastSeen`]: serverTimestamp(),
+      [`${base}/away`]: document.hidden,
+    });
+  } catch (e) { console.error(e); }
+}
+function setAway() {
+  if (!db || !uid || !nickname || !connected) return;
+  update(ref(db), { [`presence/${uid}/away`]: document.hidden, [`presence/${uid}/lastSeen`]: serverTimestamp() }).catch(console.error);
+}
+function startPresence() {
+  onValue(ref(db, ".info/connected"), snap => { connected = snap.val() === true; if (connected) goOnline(); });
+  onValue(ref(db, "presence"), snap => { presenceData = snap.val() || {}; renderPulse(); });
+  onValue(ref(db, "nicknames"), snap => { const v = snap.val(); nickCount = v ? Object.keys(v).length : 0; renderPulse(); });
+  document.addEventListener("visibilitychange", setAway);
+  setInterval(renderPulse, 60000);
+}
+function personRow(id, p, small) {
+  const st = statusOf(p), name = safeText(p.nick || "Anonymous", 40);
+  const row = el("div", "person " + st + (small ? " mini" : ""));
+  const av = el("span", "person-av", name.charAt(0).toUpperCase()); av.append(el("i", "person-dot"));
+  if (small) { row.title = `${name} · ${st === "online" ? "online" : "away"}`; row.append(av, el("span", "person-name", name)); return row; }
+  const info = el("div", "person-info");
+  const n = el("strong", "", name); if (id === uid) n.append(el("em", "you-tag", "You"));
+  info.append(n, el("span", "", st === "online" ? "Online now" : st === "away" ? "Away · tab in background" : `Last seen ${fmtAgo(p.lastSeen)}`));
+  row.append(av, info);
+  return row;
+}
+function renderPulse() {
+  const entries = Object.entries(presenceData).filter(([, p]) => p && typeof p.nick === "string");
+  const order = { online: 0, away: 1, offline: 2 };
+  entries.sort((a, b) => order[statusOf(a[1])] - order[statusOf(b[1])] || (b[1].lastSeen || 0) - (a[1].lastSeen || 0));
+  const online = entries.filter(([, p]) => statusOf(p) === "online");
+  const away = entries.filter(([, p]) => statusOf(p) === "away");
+  const joined = Math.max(nickCount, entries.length);
+  $("statJoined").textContent = joined;
+  $("statTeam").textContent = TEAM_SIZE;
+  $("joinedBar").style.width = Math.min(100, joined / TEAM_SIZE * 100) + "%";
+  $("joinedNote").textContent = joined >= TEAM_SIZE ? "Everyone's in! 🎉" : `${TEAM_SIZE - joined} still to join`;
+  $("statOnline").textContent = online.length;
+  $("statAway").textContent = away.length;
+  $("liveCount").textContent = online.length ? `${online.length} online` : "Live community";
+  const here = [...online, ...away], shown = here.slice(0, 14);
+  const av = $("onlineAvatars");
+  if (!here.length) av.replaceChildren(el("span", "pulse-empty", "Nobody else is here right now."));
+  else {
+    av.replaceChildren(...shown.map(([id, p]) => personRow(id, p, true)));
+    if (here.length > shown.length) av.append(el("span", "more-count", `+${here.length - shown.length}`));
+  }
+  $("peopleToggle").textContent = peopleOpen ? "Hide list" : `See everyone (${entries.length})`;
+  $("peopleToggle").setAttribute("aria-expanded", String(peopleOpen));
+  const list = $("peopleList");
+  list.hidden = !peopleOpen;
+  if (peopleOpen) list.replaceChildren(...(entries.length ? entries.map(([id, p]) => personRow(id, p, false)) : [el("div", "pulse-empty", "No one has visited yet.")]));
+}
+$("peopleToggle").addEventListener("click", () => { peopleOpen = !peopleOpen; renderPulse(); });
 
 /* ---------- GIF picker (GIPHY search + upload your own) ---------- */
 let gifTarget = null, gifTimer = null, gifSeq = 0;
@@ -918,9 +1001,10 @@ if (!configReady) {
       started = true;
       uid = user.uid;
       setConnection("Connected · Live");
+      startPresence();
       onValue(ref(db, `users/${uid}/nickname`), snap => {
         nickname = snap.val();
-        if (nickname) { showNickDisplay(); setLocked(false); } else { showNickForm(false); setLocked(true); }
+        if (nickname) { showNickDisplay(); setLocked(false); goOnline(); } else { showNickForm(false); setLocked(true); }
         renderAll();
       });
       const watch = (path, q) => onValue(q, snap => { state[path] = snap.val() || (path === "replies" || path === "reactions" ? {} : null); renderAll(); });

@@ -15,9 +15,34 @@
       }
     },
     "nicknames": {
+      ".read": "auth != null",
       "$key": {
         ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
         ".validate": "newData.isString() && $key.matches(/^[a-z0-9_-]{3,20}$/)"
+      }
+    },
+    "presence": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChild('nick')",
+        "nick": {
+          ".validate": "newData.isString() && newData.val() === newData.parent().parent().parent().child('users').child($uid).child('nickname').val()"
+        },
+        "lastSeen": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "away": {
+          ".validate": "newData.isBoolean()"
+        },
+        "conns": {
+          "$conn": {
+            ".validate": "newData.isBoolean() && newData.val() === true"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "dares": {

@@ -14,3 +14,7 @@ export const firebaseConfig = {
 // (choose "API", not "SDK"), then paste it between the quotes. Leave it empty to
 // allow only uploaded GIFs.
 export const giphyKey = "EUM7f7VVnLrKaaKCy3r55Q3Tw3PIY2Jz";
+
+// Team size shown in "X of 65 team members joined". This is only a display number:
+// anyone with the link can still join.
+export const teamSize = 65;

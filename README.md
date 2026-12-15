@@ -8,6 +8,7 @@ A responsive, static-hosted Secret Santa community page with:
 - Visitors can delete their own dares, updates and chat messages
 - Reply threads on every dare and update
 - Emoji reactions (🎅 😂 🔥 👏 😱 ❤️) and an emoji picker in every text box
+- Team pulse: how many of the team have joined, who is online now and who is away (nicknames only)
 - Voice notes (up to 60 seconds) on dares, updates and replies
 - GIFs on dares, updates, the photo wall and replies: search GIPHY (needs a free key) or upload your own GIF up to 1 MB
 - Photo wall, plus photos on dares, updates and replies (photos are shrunk in the browser to about 140 KB and stored in the Realtime Database, so no paid Storage plan is needed)
@@ -69,6 +70,12 @@ Free GIPHY keys allow about 100 searches per hour for the whole site, so the pic
 - This version has no admin dashboard, report button, automatic profanity filter or rate limiting. Visitors can delete their own posts, but the project owner should still monitor the Firebase database and remove inappropriate records from the Firebase console.
 - The reaction button is a visual placeholder in this starter version.
 - Photos use Realtime Database space: the free Spark plan gives 1 GB stored and 10 GB downloaded per month, which is plenty for an office event, but check Usage in the Firebase console if hundreds of photos are posted. Firebase's free-tier quotas and limits can change. Check Firebase pricing and usage before a large event.
+
+## Team pulse
+
+The panel above the tabs shows how many people have created a nickname, out of `teamSize` in `firebase-config.js` (65 by default). It is only a display number: anyone with the link can still join. "Online" means the page is open and visible; "Away" means it is open in a background tab. If someone uses two browsers or devices, each one counts as a separate person.
+
+The free Spark plan allows 100 people connected at the same time, which covers a 65-person team.
 
 ## Troubleshooting
 

@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="santa.webp?v=8">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="preload" as="image" href="santa.webp?v=9">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -23,7 +23,7 @@
       </span>
       Conserve Secret Santa <small>2026</small>
     </a>
-    <span class="live-indicator"><i></i> Live community</span>
+    <span class="live-indicator"><i></i> <span id="liveCount">Live community</span></span>
   </header>
 
   <main id="top">
@@ -37,7 +37,7 @@
         <span class="orn" style="--x:93%;--len:60px;--c:#6fa0f2;--dur:3.2s"></span>
       </div>
       <div class="santa-glow" aria-hidden="true"></div>
-      <img class="hero-santa" src="santa.webp?v=8" alt="" aria-hidden="true" width="720" height="1019" decoding="async">
+      <img class="hero-santa" src="santa.webp?v=9" alt="" aria-hidden="true" width="720" height="1019" decoding="async">
     <section class="hero">
         <div class="badge"><span aria-hidden="true">❄</span> The Anonymous Zone</div>
         <h1>A little mystery.<br><em>A lot of mischief.</em></h1>
@@ -86,6 +86,23 @@
           <h2>Choose your mischief</h2>
         </div>
         <div class="connection" id="connectionState"><i></i> Connecting…</div>
+      </div>
+
+      <div class="pulse" id="pulse">
+        <div class="pulse-stats">
+          <div class="stat stat-joined">
+            <div class="stat-top"><b id="statJoined">0</b><span>of <span id="statTeam">65</span> team members joined</span></div>
+            <div class="meter" aria-hidden="true"><i id="joinedBar"></i></div>
+            <span class="stat-note" id="joinedNote"></span>
+          </div>
+          <div class="stat"><div class="stat-top"><b id="statOnline">0</b><span><i class="dot on"></i>online now</span></div></div>
+          <div class="stat"><div class="stat-top"><b id="statAway">0</b><span><i class="dot away"></i>away</span></div></div>
+        </div>
+        <div class="pulse-people">
+          <div class="avatars" id="onlineAvatars"><span class="pulse-empty">Connecting…</span></div>
+          <button class="btn btn-blue btn-sm" id="peopleToggle" type="button" aria-expanded="false" aria-controls="peopleList">See everyone</button>
+        </div>
+        <div class="people-list" id="peopleList" hidden></div>
       </div>
 
       <div class="identity">
@@ -217,6 +234,6 @@
     <button class="lb-close" type="button" aria-label="Close photo">×</button>
   </div>
 
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>

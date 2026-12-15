@@ -439,7 +439,6 @@ footer b { color: var(--green); font-weight: 600; }
   .chat-bubble { max-width: 88%; }
   .rules { margin: 0 18px 48px; align-items: flex-start; }
   footer { flex-direction: column; gap: 6px; }
-  .live-indicator { font-size: 0; gap: 0; }
   .brand { font-size: 14px; }
 }
 
@@ -820,4 +819,62 @@ body.lb-open { overflow: hidden; }
 @media (max-width: 640px) {
   .fx-chips { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fx-ico { font-size: 22px; }
+}
+
+/* ---------- Team pulse ---------- */
+.pulse {
+  margin-bottom: 18px; padding: 16px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.pulse-stats { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.stat { padding: 12px 14px; border-radius: 12px; background: rgba(6,11,22,.45); border: 1px solid var(--border); }
+.stat-top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.stat b { font: 400 34px/1 "Instrument Serif", Georgia, serif; color: var(--text); }
+.stat-top span { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.stat-joined b { color: #6fe0a5; }
+.meter { margin-top: 10px; height: 8px; border-radius: 99px; background: rgba(148,176,230,.12); overflow: hidden; }
+.meter i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #2bb673, #6fa0f2); transition: width .6s ease; }
+.stat-note { display: block; margin-top: 6px; font-size: 12px; color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot.on { background: var(--green); box-shadow: 0 0 0 3px rgba(43,182,115,.18); }
+.dot.away { background: #f2c46d; box-shadow: 0 0 0 3px rgba(242,196,109,.16); }
+
+.pulse-people { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+.avatars { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 34px; }
+.pulse-empty { font-size: 13px; color: var(--dim); }
+.more-count { font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 8px; border-radius: 99px; border: 1px solid var(--border-strong); }
+
+.person { display: flex; align-items: center; gap: 10px; }
+.person-av {
+  position: relative; width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px;
+  font-size: 13px; font-weight: 700; color: var(--green-ink); background: linear-gradient(135deg, #4fd793, #6fa0f2);
+}
+.person.offline .person-av { filter: grayscale(.9) brightness(.7); }
+.person-dot { position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--surface); background: #5f6c85; }
+.person.online .person-dot { background: var(--green); }
+.person.away .person-dot { background: #f2c46d; }
+.person.mini { gap: 6px; padding: 3px 10px 3px 3px; border-radius: 99px; background: rgba(24,52,99,.45); border: 1px solid var(--blue-line); }
+.person.mini .person-av { width: 26px; height: 26px; border-radius: 50%; font-size: 11px; }
+.person.mini .person-dot { width: 9px; height: 9px; right: -2px; bottom: -2px; }
+.person-name { font-size: 12px; font-weight: 600; color: #dbe6ff; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.people-list {
+  margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border-strong);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px;
+  max-height: 340px; overflow-y: auto; animation: appear .2s ease;
+}
+.people-list .person { padding: 8px 10px; border-radius: 12px; background: rgba(6,11,22,.4); border: 1px solid var(--border); }
+.person-info { min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.person-info strong { display: flex; align-items: center; gap: 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-info span { font-size: 12px; color: var(--dim); }
+.person.online .person-info span { color: #6fe0a5; }
+.person.away .person-info span { color: #f2c46d; }
+
+@media (max-width: 640px) {
+  .pulse { padding: 12px; }
+  .pulse-stats { grid-template-columns: 1fr 1fr; }
+  .stat-joined { grid-column: 1 / -1; }
+  .stat b { font-size: 30px; }
+  .pulse-people { flex-direction: column; align-items: stretch; }
+  .live-indicator { font-size: 11px; gap: 6px; }
 }
