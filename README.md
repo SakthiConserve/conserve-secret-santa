@@ -9,9 +9,15 @@ A responsive, static-hosted Secret Santa community page with:
 - Reply threads on every dare and update
 - Emoji reactions (🎅 😂 🔥 👏 😱 ❤️) and an emoji picker in every text box
 - Team pulse: how many of the team have joined, who is online now and who is away (nicknames only)
+- Profile pictures: fun emoji avatars or an uploaded picture
+- Nicknames with emojis and spaces (2–20 characters)
+- Dare proofs: ✅ Done it! on every dare, plus a Proof Wall tab
+- Dare of the Day (most reactions on a dare posted today), Trending dares and Top Santas side panels
+- See who reacted to any post (tap 👀)
+- Private 1-to-1 messages between nicknames (tap someone in Team pulse, or the 💬 button)
 - Voice notes (up to 60 seconds) on dares, updates and replies
 - GIFs on dares, updates, the photo wall and replies: search GIPHY (needs a free key) or upload your own GIF up to 1 MB
-- Photo wall, plus photos on dares, updates and replies (photos are shrunk in the browser to about 140 KB and stored in the Realtime Database, so no paid Storage plan is needed)
+- Photo wall, plus photos on dares, updates and replies. Each post can have up to 4 photos or GIFs together with a voice note (photos are shrunk in the browser to about 140 KB and stored in the Realtime Database, so no paid Storage plan is needed)
 
 ## Important: Firebase is required
 
@@ -76,6 +82,10 @@ Free GIPHY keys allow about 100 searches per hour for the whole site, so the pic
 The panel above the tabs shows how many people have created a nickname, out of `teamSize` in `firebase-config.js` (65 by default). It is only a display number: anyone with the link can still join. "Online" means the page is open and visible; "Away" means it is open in a background tab. If someone uses two browsers or devices, each one counts as a separate person.
 
 The free Spark plan allows 100 people connected at the same time, which covers a 65-person team.
+
+## Private messages
+
+Tap a nickname in the Team pulse panel, or the 💬 button at the bottom right, to chat privately. The database rules only let the two people in a conversation read it. Note that you, as the Firebase project owner, can still see all data (including private messages) in the Firebase console, as with every other post.
 
 ## Troubleshooting
 

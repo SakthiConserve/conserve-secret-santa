@@ -7,7 +7,7 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid",
         "nickname": {
-          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{3,20}$/) && newData.parent().parent().parent().child('nicknames').child(newData.val().toLowerCase()).val() === auth.uid"
+          ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 60 && !newData.val().contains('/') && !newData.val().contains('.') && !newData.val().contains('#') && !newData.val().contains('$') && !newData.val().contains('[') && !newData.val().contains(']') && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && newData.parent().parent().parent().child('nicknames').child(newData.val().toLowerCase()).val() === auth.uid"
         },
         "$other": {
           ".validate": false
@@ -18,7 +18,7 @@
       ".read": "auth != null",
       "$key": {
         ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))",
-        ".validate": "newData.isString() && $key.matches(/^[a-z0-9_-]{3,20}$/)"
+        ".validate": "newData.isString() && $key.length >= 2 && $key.length <= 60"
       }
     },
     "presence": {
@@ -40,6 +40,25 @@
             ".validate": "newData.isBoolean() && newData.val() === true"
           }
         },
+        "av": {
+          ".validate": "newData.isString() && newData.val().length <= 40 && (newData.val().beginsWith('e:') || (newData.val().beginsWith('p:') && newData.parent().parent().parent().child('avatars').child($uid).exists()))"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "avatars": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['data','v'])",
+        "data": {
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 32000"
+        },
+        "v": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
         "$other": {
           ".validate": false
         }
@@ -49,7 +68,7 @@
       ".read": "auth != null",
       "$postId": {
         ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('voice') || newData.hasChild('gif'))",
+        ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('imgs') || newData.hasChild('gifs') || newData.hasChild('voice') || newData.hasChild('gif'))",
         "text": {
           ".validate": "newData.isString() && newData.val().length <= 350"
         },
@@ -77,8 +96,68 @@
         "vfx": {
           ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
         },
+        "imgs": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().child('images').child(newData.val()).child('uid').val() === auth.uid"
+          }
+        },
+        "gifs": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]?\\.giphy\\.com\\/media\\/[A-Za-z0-9._\\/-]+$/)"
+          }
+        },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "proofs": {
+      ".read": "auth != null",
+      "$dareId": {
+        ".write": "auth != null && !newData.exists() && root.child('dares').child($dareId).child('uid').val() === auth.uid",
+        "$proofId": {
+          ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('imgs') || newData.hasChild('gifs') || newData.hasChild('voice') || newData.hasChild('gif')) && root.child('dares').child($dareId).exists()",
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "uid": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "alias": {
+            ".validate": "newData.isString() && newData.val() === root.child('users').child(auth.uid).child('nickname').val()"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().child('images').child(newData.val()).child('uid').val() === auth.uid"
+          },
+          "gif": {
+            ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]?\\.giphy\\.com\\/media\\/[A-Za-z0-9._\\/-]+$/)"
+          },
+          "voice": {
+            ".validate": "newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().child('audio').child(newData.val()).child('uid').val() === auth.uid"
+          },
+          "dur": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 65"
+          },
+          "vfx": {
+            ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
+          },
+          "imgs": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().parent().child('images').child(newData.val()).child('uid').val() === auth.uid"
+            }
+          },
+          "gifs": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]?\\.giphy\\.com\\/media\\/[A-Za-z0-9._\\/-]+$/)"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
@@ -86,7 +165,7 @@
       ".read": "auth != null",
       "$postId": {
         ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['uid','alias','createdAt']) && (newData.hasChild('img') || newData.hasChild('gif'))",
+        ".validate": "newData.hasChildren(['uid','alias','createdAt']) && (newData.hasChild('img') || newData.hasChild('imgs') || newData.hasChild('gif') || newData.hasChild('gifs'))",
         "text": {
           ".validate": "newData.isString() && newData.val().length <= 300"
         },
@@ -113,6 +192,16 @@
         },
         "vfx": {
           ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
+        },
+        "imgs": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().child('images').child(newData.val()).child('uid').val() === auth.uid"
+          }
+        },
+        "gifs": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]?\\.giphy\\.com\\/media\\/[A-Za-z0-9._\\/-]+$/)"
+          }
         },
         "$other": {
           ".validate": false
@@ -123,7 +212,7 @@
       ".read": "auth != null",
       "$postId": {
         ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('voice') || newData.hasChild('gif'))",
+        ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('imgs') || newData.hasChild('gifs') || newData.hasChild('voice') || newData.hasChild('gif'))",
         "text": {
           ".validate": "newData.isString() && newData.val().length <= 300"
         },
@@ -150,6 +239,16 @@
         },
         "vfx": {
           ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
+        },
+        "imgs": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().child('images').child(newData.val()).child('uid').val() === auth.uid"
+          }
+        },
+        "gifs": {
+          "$i": {
+            ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]?\\.giphy\\.com\\/media\\/[A-Za-z0-9._\\/-]+$/)"
+          }
         },
         "$other": {
           ".validate": false
@@ -184,7 +283,7 @@
         ".write": "auth != null && !newData.exists() && (root.child('dares').child($postId).child('uid').val() === auth.uid || root.child('updates').child($postId).child('uid').val() === auth.uid || root.child('photos').child($postId).child('uid').val() === auth.uid)",
         "$replyId": {
           ".write": "auth != null && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('voice') || newData.hasChild('gif')) && (root.child('dares').child($postId).exists() || root.child('updates').child($postId).exists() || root.child('photos').child($postId).exists())",
+          ".validate": "newData.hasChildren(['uid','alias','createdAt']) && ((newData.child('text').isString() && newData.child('text').val().length > 0) || newData.hasChild('img') || newData.hasChild('imgs') || newData.hasChild('gifs') || newData.hasChild('voice') || newData.hasChild('gif')) && (root.child('dares').child($postId).exists() || root.child('updates').child($postId).exists() || root.child('photos').child($postId).exists())",
           "text": {
             ".validate": "newData.isString() && newData.val().length <= 300"
           },
@@ -211,6 +310,16 @@
           },
           "vfx": {
             ".validate": "newData.isString() && newData.val().matches(/^(orig|cat|mouse|lion|robot)$/)"
+          },
+          "imgs": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 40 && newData.parent().parent().parent().parent().parent().child('images').child(newData.val()).child('uid').val() === auth.uid"
+            }
+          },
+          "gifs": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-3]$/) && newData.isString() && newData.val().length <= 300 && newData.val().matches(/^https:\\/\\/media[0-9]?\\.giphy\\.com\\/media\\/[A-Za-z0-9._\\/-]+$/)"
+            }
           },
           "$other": {
             ".validate": false
@@ -284,6 +393,59 @@
         },
         "$other": {
           ".validate": false
+        }
+      }
+    },
+    "dms": {
+      "$convId": {
+        ".read": "auth != null && ($convId.beginsWith(auth.uid + '__') || $convId.endsWith('__' + auth.uid))",
+        "messages": {
+          "$msgId": {
+            ".write": "auth != null && ($convId.beginsWith(auth.uid + '__') || $convId.endsWith('__' + auth.uid)) && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('uid').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['text','uid','createdAt'])",
+            "text": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000"
+            },
+            "uid": {
+              ".validate": "newData.isString() && newData.val() === auth.uid"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    },
+    "dmIndex": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$convId": {
+          ".write": "auth != null && ($convId.beginsWith(auth.uid + '__') || $convId.endsWith('__' + auth.uid)) && ($convId.beginsWith($uid + '__') || $convId.endsWith('__' + $uid))",
+          ".validate": "newData.hasChildren(['with','lastAt'])",
+          "with": {
+            ".validate": "newData.isString() && newData.val() !== $uid && ($convId.beginsWith(newData.val() + '__') || $convId.endsWith('__' + newData.val()))"
+          },
+          "nick": {
+            ".validate": "newData.isString() && newData.val() === root.child('users').child(newData.parent().child('with').val()).child('nickname').val()"
+          },
+          "lastText": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "lastAt": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "lastFrom": {
+            ".validate": "newData.isString() && newData.val() === auth.uid"
+          },
+          "readAt": {
+            ".validate": "newData.isNumber() && auth.uid === $uid"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }

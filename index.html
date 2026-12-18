@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
-  <link rel="preload" as="image" href="santa.webp?v=9">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="preload" as="image" href="santa.webp?v=13">
+  <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
   <div class="bg-glow" aria-hidden="true"></div>
@@ -37,7 +37,7 @@
         <span class="orn" style="--x:93%;--len:60px;--c:#6fa0f2;--dur:3.2s"></span>
       </div>
       <div class="santa-glow" aria-hidden="true"></div>
-      <img class="hero-santa" src="santa.webp?v=9" alt="" aria-hidden="true" width="720" height="1019" decoding="async">
+      <img class="hero-santa" src="santa.webp?v=13" alt="" aria-hidden="true" width="720" height="1019" decoding="async">
     <section class="hero">
         <div class="badge"><span aria-hidden="true">❄</span> The Anonymous Zone</div>
         <h1>A little mystery.<br><em>A lot of mischief.</em></h1>
@@ -79,6 +79,10 @@
       </svg>
     </div>
 
+    <div class="community-layout">
+    <aside class="side side-left" aria-label="Dare of the Day">
+      <div id="dotdSide"></div>
+    </aside>
     <section class="community" id="community">
       <div class="section-heading">
         <div>
@@ -109,25 +113,30 @@
         <form id="nickForm" class="nick-form" novalidate>
           <div class="nick-copy">
             <h3 id="nickTitle">Pick your nickname</h3>
-            <p>Choose a nickname to start posting. It's the only name others will see.</p>
+            <p>Choose a fun nickname to start posting. It's the only name others will see. Add a profile picture after.</p>
           </div>
           <div class="nick-row">
             <label class="sr-only" for="nickInput">Nickname</label>
-            <input id="nickInput" maxlength="20" placeholder="e.g. SnowFox_23" autocomplete="off" spellcheck="false" autocapitalize="off">
+            <input id="nickInput" maxlength="40" placeholder="e.g. 🎅 Jingle Boss" autocomplete="off" spellcheck="false">
+            <button class="emoji-btn" id="nickEmoji" type="button" aria-label="Add emoji to nickname" title="Add emoji">😊</button>
             <button class="btn btn-green btn-sm" id="nickSave" type="submit">Save nickname</button>
             <button class="btn btn-blue btn-sm" id="nickCancel" type="button" hidden>Cancel</button>
           </div>
-          <p class="nick-hint" id="nickHint">3–20 characters: letters, numbers, _ or -</p>
+          <p class="nick-hint" id="nickHint">2–20 characters. Letters, numbers, spaces and emojis welcome 🎅</p>
         </form>
         <div id="nickDisplay" class="nick-display" hidden>
-          <span class="nick-avatar" id="nickAvatar" aria-hidden="true">S</span>
+          <button class="nick-av-btn" id="nickAvatarBtn" type="button" aria-label="Change profile picture" title="Change profile picture"><span class="nick-avatar" id="nickAvatar">S</span><span class="av-edit" aria-hidden="true">✎</span></button>
           <div class="nick-who"><span>Posting as</span><strong id="nickName"></strong></div>
-          <button class="btn btn-blue btn-sm" id="nickChange" type="button">Change</button>
+          <button class="btn btn-blue btn-sm" id="editDp" type="button">Edit DP</button>
+          <button class="btn btn-blue btn-sm" id="nickChange" type="button">Change name</button>
         </div>
       </div>
 
+      <div class="dotd-inline" id="dotdInline"></div>
+
       <div class="tabs" role="tablist">
         <button class="tab active" data-panel="wallPanel" role="tab">Dare Wall</button>
+        <button class="tab" data-panel="proofsPanel" role="tab">✅ Proofs</button>
         <button class="tab" data-panel="photosPanel" role="tab">Photos</button>
         <button class="tab" data-panel="chatPanel" role="tab">Live Chat</button>
         <button class="tab" data-panel="updatesPanel" role="tab">Updates</button>
@@ -135,7 +144,7 @@
 
       <section class="panel active" id="wallPanel">
         <div class="panel-intro">
-          <div><h3>Drop a dare</h3><p>Post a challenge with text, a photo, a GIF or a voice note. Everyone can react and reply.</p></div>
+          <div><h3>Drop a dare</h3><p>Post a challenge with text, up to 4 photos or GIFs, and a voice note. Everyone can react and reply.</p></div>
           <span class="pill">Nickname posts</span>
         </div>
         <form id="dareForm" class="composer">
@@ -148,6 +157,15 @@
         <div id="dareFeed" class="feed"><div class="empty-state">The wall is waiting. Drop the first dare.</div></div>
       </section>
 
+      <section class="panel" id="proofsPanel">
+        <div class="panel-intro">
+          <div><h3>Proof wall</h3><p>Every completed dare, with the receipts. Open a dare and tap <b>✅ Done it!</b> to add yours.</p></div>
+          <span class="pill" id="proofDoers"></span>
+        </div>
+        <div class="feed-head"><h3>Latest proofs</h3><span id="proofTotal">0 proofs</span></div>
+        <div id="proofFeed" class="feed"><div class="empty-state">No proofs yet.</div></div>
+      </section>
+
       <section class="panel" id="photosPanel">
         <div class="panel-intro">
           <div><h3>Photo wall</h3><p>Share dare proof, festive desks and Secret Santa moments.</p></div>
@@ -157,12 +175,12 @@
           <button type="button" class="drop-zone photo-btn" id="photoDrop" data-attach="photo">
             <span class="dz-icon" aria-hidden="true">📷</span>
             <strong>Add a photo</strong>
-            <span>Tap to choose a photo or GIF, or drop / paste one here</span>
+            <span>Tap to choose up to 4 photos, or drop / paste them here. Add a voice note too 🎤</span>
           </button>
           <div class="attach-preview big" id="photoPreview" hidden></div>
           <label class="sr-only" for="photoCaption">Caption</label>
           <textarea id="photoCaption" maxlength="300" placeholder="Add a caption… (optional)"></textarea>
-          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="photoCaption" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn gif-btn" type="button" data-attach="photo" data-kind="gif" aria-label="Post a GIF" title="Post a GIF">GIF</button><span id="photoCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Post photo <span aria-hidden="true">↗</span></button></div>
+          <div class="composer-bottom"><div class="composer-tools"><button class="emoji-btn" type="button" data-for="photoCaption" aria-label="Add emoji" title="Add emoji">😊</button><button class="emoji-btn photo-btn" type="button" data-attach="photo" aria-label="Add more photos" title="Add photos">📷</button><button class="emoji-btn gif-btn" type="button" data-attach="photo" data-kind="gif" aria-label="Post a GIF" title="Post a GIF">GIF</button><button class="emoji-btn mic-btn" type="button" data-attach="photo" data-kind="voice" aria-label="Add a voice note" title="Add a voice note">🎤</button><span id="photoCount">0 / 300</span></div><button class="btn btn-green btn-sm" type="submit">Post photo <span aria-hidden="true">↗</span></button></div>
         </form>
         <div class="feed-head"><h3>Latest photos</h3><span id="photoTotal">0 photos</span></div>
         <div id="photoFeed" class="feed photo-feed"><div class="empty-state">No photos yet. Snap the first festive moment.</div></div>
@@ -203,6 +221,17 @@
         <div id="updateFeed" class="feed"><div class="empty-state">No updates yet. Your moment could be the first.</div></div>
       </section>
     </section>
+    <aside class="side side-right" aria-label="Leaderboards">
+      <div class="side-card">
+        <div class="side-head"><strong>📈 Trending dares</strong><span id="trendSpan">today</span></div>
+        <div id="trendList"></div>
+      </div>
+      <div class="side-card">
+        <div class="side-head"><strong>🎅 Top Santas</strong><span>reactions received</span></div>
+        <div id="santaList"></div>
+      </div>
+    </aside>
+    </div>
 
     <section class="rules" id="rules">
       <div class="rule-icon" aria-hidden="true">❄</div>
@@ -216,6 +245,42 @@
   <footer><span>Conserve Secret Santa <b>2026</b></span><span>Made for a little festive mischief</span></footer>
   <div id="toast" class="toast" role="status"></div>
   <input type="file" id="photoFile" accept="image/*" hidden>
+  <button class="dm-fab" id="dmFab" type="button" aria-label="Private messages" title="Private messages">
+    <span aria-hidden="true">💬</span><span class="dm-badge" id="dmBadge" hidden>0</span>
+  </button>
+  <div class="dm-scrim" id="dmScrim" hidden></div>
+  <aside class="dm" id="dm" hidden aria-label="Private messages">
+    <div class="dm-head">
+      <button class="dm-icon" id="dmBack" type="button" hidden aria-label="Back to chats">←</button>
+      <div class="dm-title" id="dmTitle"></div>
+      <button class="dm-icon" id="dmClose" type="button" aria-label="Close private messages">×</button>
+    </div>
+    <div class="dm-body" id="dmBody"></div>
+    <form class="dm-composer" id="dmForm" hidden>
+      <button class="emoji-btn" type="button" data-for="dmInput" aria-label="Add emoji" title="Add emoji">😊</button>
+      <label class="sr-only" for="dmInput">Private message</label>
+      <input id="dmInput" maxlength="1000" placeholder="Write a private message…" autocomplete="off">
+      <button class="send-btn" type="submit" aria-label="Send private message"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 12l16-8-6 16-2.5-6.5z" fill="currentColor"/></svg></button>
+    </form>
+  </aside>
+  <div class="gif-modal" id="profileModal" hidden role="dialog" aria-label="Edit profile picture">
+    <div class="gif-sheet profile-sheet">
+      <div class="sheet-head"><strong>Your profile picture</strong><button class="gif-close" id="profileClose" type="button" aria-label="Close">×</button></div>
+      <div class="profile-body">
+        <div class="profile-preview"><span class="av av-big" id="profilePreview"></span><div><strong id="profileName"></strong><span>This is how others see you</span></div></div>
+        <div class="profile-label">Pick a fun avatar</div>
+        <div class="av-grid" id="avGrid"></div>
+        <div class="av-colors" id="avColors"></div>
+        <div class="profile-label">Or use your own picture</div>
+        <div class="profile-photo">
+          <button class="btn btn-blue btn-sm" id="avUpload" type="button">📷 Upload picture</button>
+          <button class="btn btn-sm reset-btn" id="avReset" type="button">Use my initial</button>
+        </div>
+        <p class="fx-warn" id="avPhotoWarn" hidden>Heads up: a real photo of you may give away who you are.</p>
+      </div>
+      <div class="gif-foot"><span class="giphy-credit">Shown on your posts, chats and in Team pulse</span><button class="btn btn-green btn-sm" id="profileSave" type="button">Save</button></div>
+    </div>
+  </div>
   <div class="gif-modal" id="gifModal" hidden role="dialog" aria-label="Choose a GIF">
     <div class="gif-sheet">
       <div class="gif-head">
@@ -234,6 +299,6 @@
     <button class="lb-close" type="button" aria-label="Close photo">×</button>
   </div>
 
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="app.js?v=13"></script>
 </body>
 </html>
